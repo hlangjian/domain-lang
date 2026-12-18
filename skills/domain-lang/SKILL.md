@@ -78,6 +78,9 @@ compiler package). `pnpm grammar:generate` regenerates the Tree-sitter parser.
 ## Semantic analysis and LSP
 
 - `src/language/project-analysis.ts` is the full semantic analyzer.
+- `src/ir/types.ts` and `src/ir/from-langium.ts` are the first Langium-neutral
+  Domain IR foundation. The analyzer/generator have not yet been switched to
+  the IR; see `docs/IR-SPEC.md` before migrating them.
 - `src/language/incremental-project-analysis.ts` is the module-level incremental
   analyzer used by the LSP. A changed module invalidates its transitive import
   dependents (old and new import graphs); unrelated modules reuse state.

@@ -255,9 +255,12 @@ Key source files:
 - `packages/compiler/src/language/workspace-layout.ts`: workspace-root and project-path mapping.
 - `packages/compiler/src/language/domain-hover-provider.ts`: `@description` hover Markdown.
 - `packages/compiler/src/language/domain-module.ts`: Langium service wiring, validation bridge.
+- `packages/compiler/src/ir/types.ts`: Langium-neutral Domain IR types.
+- `packages/compiler/src/ir/from-langium.ts`: Langium AST → Domain IR adapter.
 - `tree-sitter-domain/`: generated Tree-sitter parser and external description scanner.
 - `editors/zed/`: grammar-only Zed manifest, language config, highlight/bracket/outline queries.
 - `docs/EDITOR-DISTRIBUTION.md`: VS Code/Zed 集成与发布调研、所需账号与步骤。
+- `docs/IR-SPEC.md`: IR field contract, invariants and TypeScript-frontend roadmap.
 - `skills/domain-lang/SKILL.md`: reusable context for other agents working on this repository.
 
 ## Test coverage
