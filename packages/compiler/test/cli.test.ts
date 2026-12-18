@@ -139,8 +139,41 @@ run(value:int):void
       expect(result.generator).toBe("catalog");
       const catalog = readFileSync(join(outDir, "catalog.md"), "utf8");
       expect(catalog).toContain("Order Flow domain catalog");
-      expect(catalog).toContain("ModelDecl `Order`");
+      expect(catalog).toContain("model `Order`");
       expect(catalog).toContain("Public surface: sales");
+    } finally {
+      rmSync(outDir, { recursive: true, force: true });
+    }
+  });
+
+  it("generates from a TypeScript code-first schema without domain.config.json", async () => {
+    const outDir = mkdtempSync(join(tmpdir(), "domain-schema-"));
+    try {
+      const output = capture();
+      const code = await runCli(
+        [
+          "gen",
+          "--schema",
+          resolve("examples/order-flow-codefirst.ts"),
+          "--out",
+          outDir,
+          "--json",
+        ],
+        output.io
+      );
+      expect(output.stderr).toEqual([]);
+      expect(code).toBe(0);
+      const result = JSON.parse(output.stdout.join("\n"));
+      expect(result.ok).toBe(true);
+      expect(result.files.map((file: { path: string }) => file.path)).toEqual([
+        "_runtime.ts",
+        "fulfillment/shipping.ts",
+        "sales/ordering.ts",
+        "sales/pricing.ts",
+      ]);
+      expect(readFileSync(join(outDir, "sales/ordering.ts"), "utf8")).toContain(
+        "export type OrderStatus ="
+      );
     } finally {
       rmSync(outDir, { recursive: true, force: true });
     }

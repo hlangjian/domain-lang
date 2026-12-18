@@ -8,6 +8,7 @@ import {
   type ProjectSource,
 } from "../src/language/project-analysis.js";
 import { IncrementalProjectAnalyzer } from "../src/language/incremental-project-analysis.js";
+import { fromLangiumFile } from "../src/ir/from-langium.js";
 
 async function analyzeSingle(text: string, path = "sales/pricing.domain", boundary = "sales") {
   const services = createDomainServices(EmptyFileSystem).domain;
@@ -17,7 +18,11 @@ async function analyzeSingle(text: string, path = "sales/pricing.domain", bounda
   expect(doc.parseResult.parserErrors).toEqual([]);
   const source: ProjectSource = { path, boundary, ast: doc.parseResult.value };
   const full = analyzeProject([source]);
-  expect(new IncrementalProjectAnalyzer().analyze([source]).diagnostics).toEqual(
+  expect(
+    new IncrementalProjectAnalyzer().analyze([
+      { module: fromLangiumFile(source) },
+    ]).diagnostics
+  ).toEqual(
     full.diagnostics
   );
   return full;

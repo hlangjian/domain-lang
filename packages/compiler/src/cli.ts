@@ -5,6 +5,7 @@ import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import { generateTypeScript } from "./generators/typescript.js";
 import { loadProject } from "./project/load-project.js";
+import { loadSchemaProgram } from "./project/load-schema.js";
 import { formatLoadedProject } from "./project/format-project.js";
 import type { SpikeDiagnostic } from "./language/project-analysis.js";
 import { loadGenerator, validateGeneratorFiles } from "./codegen/load-generator.js";
@@ -40,6 +41,7 @@ function usage(): string {
     "  domain-lang fmt --config domain.config.json [--check] [--json]",
     "  domain-lang gen --config domain.config.json --out generated [--target typescript] [--json]",
     "  domain-lang gen --config domain.config.json --out generated --generator my-generator.ts [--json]",
+    "  domain-lang gen --schema model.ts --out generated [--target typescript] [--json]",
   ].join("\n");
 }
 
@@ -57,6 +59,7 @@ export async function runCli(argv: string[], io: CliIO = defaultIO): Promise<num
       allowPositionals: false,
       options: {
         config: { type: "string", default: "domain.config.json" },
+        schema: { type: "string" },
         out: { type: "string" },
         target: { type: "string", default: "typescript" },
         generator: { type: "string" },
@@ -72,33 +75,45 @@ export async function runCli(argv: string[], io: CliIO = defaultIO): Promise<num
 
   const config = parsed.positionals.length === 0 ? String(parsed.values.config) : "domain.config.json";
   const json = Boolean(parsed.values.json);
-  let project;
+  const schemaPath = parsed.values.schema ? String(parsed.values.schema) : undefined;
+  if (schemaPath && command !== "gen") {
+    io.stderr("--schema is only supported by the gen command");
+    return 2;
+  }
+  let project: Awaited<ReturnType<typeof loadProject>> | undefined;
+  let schemaProject: Awaited<ReturnType<typeof loadSchemaProgram>> | undefined;
   try {
-    project = await loadProject(config);
+    if (schemaPath) {
+      schemaProject = await loadSchemaProgram(schemaPath);
+    } else {
+      project = await loadProject(config);
+    }
   } catch (error) {
     io.stderr(error instanceof Error ? error.message : String(error));
     return 2;
   }
+  const analysis = schemaProject?.analysis ?? project!.analysis;
+  const diagnostics = analysis.diagnostics;
 
   if (command === "check") {
     if (json) {
       io.stdout(JSON.stringify({
-        ok: project.diagnostics.length === 0,
-        diagnostics: project.diagnostics.map(d => ({
+        ok: diagnostics.length === 0,
+        diagnostics: diagnostics.map(d => ({
           code: d.code,
           severity: d.severity,
           message: d.message,
           file: d.file,
           range: d.range,
         })),
-        summary: { errors: project.diagnostics.length },
+        summary: { errors: diagnostics.length },
       }, null, 2));
-    } else if (project.diagnostics.length === 0) {
-      io.stdout(`OK: ${project.files.length} domain files`);
+    } else if (diagnostics.length === 0) {
+      io.stdout(`OK: ${project!.files.length} domain files`);
     } else {
-      printDiagnostics(project.diagnostics, io);
+      printDiagnostics(diagnostics, io);
     }
-    return project.diagnostics.length === 0 ? 0 : 1;
+    return diagnostics.length === 0 ? 0 : 1;
   }
 
   if (command === "gen") {
@@ -115,11 +130,11 @@ export async function runCli(argv: string[], io: CliIO = defaultIO): Promise<num
       io.stderr(`Unsupported generator target: ${target}`);
       return 2;
     }
-    if (project.diagnostics.length > 0) {
+    if (diagnostics.length > 0) {
       if (json) {
-        io.stdout(JSON.stringify({ ok: false, diagnostics: project.diagnostics }, null, 2));
+        io.stdout(JSON.stringify({ ok: false, diagnostics }, null, 2));
       } else {
-        printDiagnostics(project.diagnostics, io);
+        printDiagnostics(diagnostics, io);
       }
       return 1;
     }
@@ -130,11 +145,11 @@ export async function runCli(argv: string[], io: CliIO = defaultIO): Promise<num
       try {
         const generator = await loadGenerator(generatorPath);
         const context = {
-          configPath: project.configPath,
-          rootDir: project.rootDir,
+          configPath: schemaProject?.realPath ?? project!.configPath,
+          rootDir: schemaProject?.rootDir ?? project!.rootDir,
         };
         files = validateGeneratorFiles(
-          await generator.generate(project.analysis, context)
+          await generator.generate(analysis, context)
         );
         generatorName = generator.name;
       } catch (error) {
@@ -142,7 +157,7 @@ export async function runCli(argv: string[], io: CliIO = defaultIO): Promise<num
         return 2;
       }
     } else {
-      files = generateTypeScript(project.analysis);
+      files = generateTypeScript(analysis);
     }
     const absoluteOut = resolve(outDir);
     rmSync(absoluteOut, { recursive: true, force: true });
@@ -169,7 +184,7 @@ export async function runCli(argv: string[], io: CliIO = defaultIO): Promise<num
   }
 
   if (command === "fmt") {
-    const syntaxErrors = project.diagnostics.filter(diagnostic => diagnostic.code.startsWith("DSL1"));
+    const syntaxErrors = diagnostics.filter(diagnostic => diagnostic.code.startsWith("DSL1"));
     if (syntaxErrors.length > 0) {
       if (json) {
         io.stdout(JSON.stringify({ ok: false, diagnostics: syntaxErrors }, null, 2));
@@ -179,7 +194,7 @@ export async function runCli(argv: string[], io: CliIO = defaultIO): Promise<num
       return 1;
     }
 
-    const formatted = await formatLoadedProject(project.files);
+    const formatted = await formatLoadedProject(project!.files);
     const changed = formatted.filter(entry => entry.changed);
     const check = Boolean(parsed.values.check);
 

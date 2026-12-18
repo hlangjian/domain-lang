@@ -1,13 +1,17 @@
 import { createHash } from "node:crypto";
-import type { LangiumDocument, LangiumSharedCoreServices } from "langium";
+import type { AstNode, LangiumDocument, LangiumSharedCoreServices } from "langium";
 import type { DomainFile } from "./generated/ast.js";
-import type { ProjectAnalysis, ProjectSource } from "./project-analysis.js";
+import type { ProjectAnalysis } from "./project-analysis.js";
 import { IncrementalProjectAnalyzer } from "./incremental-project-analysis.js";
+import type { IncrementalModuleSource } from "./incremental-project-analysis.js";
+import { fromLangiumFile } from "../ir/from-langium.js";
+import { symbolId } from "../ir/types.js";
 import { projectPathForUri } from "./workspace-layout.js";
 
 export interface WorkspaceAnalysisSnapshot {
   readonly analysis: ProjectAnalysis;
   readonly documentsByProjectPath: Map<string, LangiumDocument>;
+  readonly langiumDeclarationsById: Map<string, AstNode>;
 }
 
 const cache = new WeakMap<
@@ -39,8 +43,9 @@ export function getWorkspaceAnalysis(
   }
 
   const hash = createHash("sha1");
-  const sources: ProjectSource[] = [];
+  const sources: IncrementalModuleSource[] = [];
   const documentsByProjectPath = new Map<string, LangiumDocument>();
+  const langiumDeclarationsById = new Map<string, AstNode>();
   for (const document of documents) {
     const projectPath = projectPathForUri(shared, document.uri.toString());
     if (!projectPath) {
@@ -53,13 +58,16 @@ export function getWorkspaceAnalysis(
     hash.update(fingerprint);
     hash.update("\0");
     if (document.parseResult?.value) {
+      const ast = document.parseResult.value as DomainFile;
+      const boundary = projectPath.split("/")[0];
       sources.push({
-        path: projectPath,
-        boundary: projectPath.split("/")[0],
-        ast: document.parseResult.value as DomainFile,
+        module: fromLangiumFile({ path: projectPath, boundary, ast }),
         fingerprint,
       });
       documentsByProjectPath.set(projectPath, document);
+      for (const declaration of ast.declarations) {
+        langiumDeclarationsById.set(symbolId(projectPath, declaration.name), declaration);
+      }
     }
   }
   const key = hash.digest("hex");
@@ -73,6 +81,7 @@ export function getWorkspaceAnalysis(
   const snapshot: WorkspaceAnalysisSnapshot = {
     analysis,
     documentsByProjectPath,
+    langiumDeclarationsById,
   };
   cache.set(shared, { key, analyzer, snapshot });
   return snapshot;

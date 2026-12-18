@@ -8,7 +8,9 @@ import { createDomainServices } from "../src/language/domain-module.js";
 import type { DomainFile } from "../src/language/generated/ast.js";
 import {
   IncrementalProjectAnalyzer,
+  type IncrementalModuleSource,
 } from "../src/language/incremental-project-analysis.js";
+import { fromLangiumFile } from "../src/ir/from-langium.js";
 import {
   analyzeProject,
   publicNamesByBoundary,
@@ -37,6 +39,13 @@ function source(path: string, sourceText: string, ast: DomainFile): ProjectSourc
   };
 }
 
+function incremental(sources: ProjectSource[]): IncrementalModuleSource[] {
+  return sources.map(source => ({
+    module: fromLangiumFile(source),
+    fingerprint: source.fingerprint,
+  }));
+}
+
 describe("module-level incremental analysis", () => {
   it("reuses all modules when nothing changes, invalidates only importers, and matches full analysis", async () => {
     const pricingText = text("sales/pricing.domain");
@@ -52,7 +61,7 @@ describe("module-level incremental analysis", () => {
       source("fulfillment/shipping.domain", shippingText, shippingAst),
     ];
     const analyzer = new IncrementalProjectAnalyzer();
-    const first = analyzer.analyze(baseSources);
+    const first = analyzer.analyze(incremental(baseSources));
     expect(analyzer.lastRun).toEqual({
       recomputed: [
         "fulfillment/shipping.domain",
@@ -64,7 +73,7 @@ describe("module-level incremental analysis", () => {
     expect(first.diagnostics).toEqual(analyzeProject(baseSources).diagnostics);
     expect(publicNamesByBoundary(first)).toEqual(publicNamesByBoundary(analyzeProject(baseSources)));
 
-    const second = analyzer.analyze(baseSources);
+    const second = analyzer.analyze(incremental(baseSources));
     expect(second).toBe(first);
     expect(analyzer.lastRun?.recomputed).toEqual([]);
 
@@ -83,7 +92,7 @@ model ShipmentNote {
       baseSources[1],
       source("fulfillment/shipping.domain", changedShippingText, changedShippingAst),
     ];
-    const third = analyzer.analyze(afterShippingChange);
+    const third = analyzer.analyze(incremental(afterShippingChange));
     expect(analyzer.lastRun).toEqual({
       recomputed: ["fulfillment/shipping.domain"],
       reused: ["sales/ordering.domain", "sales/pricing.domain"],
@@ -109,7 +118,7 @@ model ExtraPrice {
       afterShippingChange[1],
       afterShippingChange[2],
     ];
-    analyzer.analyze(afterPricingChange);
+    analyzer.analyze(incremental(afterPricingChange));
     expect(analyzer.lastRun).toEqual({
       recomputed: [
         "fulfillment/shipping.domain",
@@ -132,7 +141,7 @@ model UsePrice {
     const firstPath = "sales/missing.domain";
     const firstAst = await parse(firstPath, firstText);
     const analyzer = new IncrementalProjectAnalyzer();
-    const initial = analyzer.analyze([source(firstPath, firstText, firstAst)]);
+    const initial = analyzer.analyze(incremental([source(firstPath, firstText, firstAst)]));
     expect(initial.diagnostics.some(d => d.code === "DSL2001")).toBe(true);
 
     const pricingPath = "sales/pricing.domain";
@@ -142,10 +151,10 @@ model Price {
 }
 `;
     const pricingAst = await parse(pricingPath, pricingText);
-    const afterAdd = analyzer.analyze([
+    const afterAdd = analyzer.analyze(incremental([
       source(firstPath, firstText, firstAst),
       source(pricingPath, pricingText, pricingAst),
-    ]);
+    ]));
     expect(analyzer.lastRun?.recomputed).toContain(firstPath);
     expect(afterAdd.diagnostics).toEqual([]);
   });

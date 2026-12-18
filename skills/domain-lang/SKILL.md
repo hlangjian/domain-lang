@@ -10,8 +10,13 @@ Use this guide whenever you read or modify files in this repository or write
 
 ## Repository map
 
-- `packages/compiler/` — package `domain-lang-cli`: Langium grammar, semantic
-  analysis, CLI, LSP, formatters and TypeScript code generator.
+- `packages/core/` — package `domain-lang-core`: Langium-neutral Domain IR,
+  analyzer, incremental engine and TypeScript generator.
+- `packages/schema/` — package `domain-lang-schema`: TypeScript code-first
+  builder (`model`, `enumeration`, `union`, `typeAlias`, `service`, ...) and
+  `Infer` types.
+- `packages/compiler/` — package `domain-lang-cli`: Langium grammar, AST→IR
+  adapter, CLI, LSP and formatters.
 - `tree-sitter-domain/` — Tree-sitter grammar used only for editor syntax
   highlighting. It does not validate models.
 - `editors/zed/` — grammar-only Zed extension. It has no Rust code and does not
@@ -45,12 +50,16 @@ pnpm --dir packages/compiler exec tsx src/cli.ts fmt --config examples/order-flo
 pnpm --dir packages/compiler exec tsx src/cli.ts gen `
   --config examples/order-flow/domain.config.json `
   --out examples/order-flow/generated --target typescript
+pnpm --dir packages/compiler exec tsx src/cli.ts gen `
+  --schema examples/order-flow-codefirst.ts --out generated --target typescript
 ```
 
 `pnpm typecheck` and `pnpm test` use Turborepo (the root scripts filter to the
 compiler package). `pnpm grammar:generate` regenerates the Tree-sitter parser.
-`pnpm build` compiles `packages/compiler/src` to `dist` for the npm CLI package
-(`domain-lang-cli`, bins `domain-lang` and `domain-lang-lsp`).
+`pnpm build` builds core, schema and compiler. See `docs/CODE-FIRST.md` for the
+code-first builder API; `docs/IR-SPEC.md` describes the shared IR. The CLI
+package also exposes programmatic exports (`analyzeProgram`,
+`generateTypeScript`).
 
 ## Language rules
 
@@ -78,9 +87,10 @@ compiler package). `pnpm grammar:generate` regenerates the Tree-sitter parser.
 ## Semantic analysis and LSP
 
 - `src/language/project-analysis.ts` is the full semantic analyzer.
-- `src/ir/types.ts` and `src/ir/from-langium.ts` are the first Langium-neutral
-  Domain IR foundation. The analyzer/generator have not yet been switched to
-  the IR; see `docs/IR-SPEC.md` before migrating them.
+- `packages/core/src` is the Langium-free IR/analyzer/generator.
+  `packages/compiler/src/ir/from-langium.ts` is the only Langium AST→IR adapter.
+- Keep semantic rules in core only; the incremental analyzer must call the
+  same `validateModule`/`analyzeModuleReferences` helpers as full analysis.
 - `src/language/incremental-project-analysis.ts` is the module-level incremental
   analyzer used by the LSP. A changed module invalidates its transitive import
   dependents (old and new import graphs); unrelated modules reuse state.

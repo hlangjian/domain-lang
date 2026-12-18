@@ -32,8 +32,8 @@ jobs:
           package-manager-cache: false
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter domain-lang-cli build
-      - run: pnpm --filter domain-lang-cli test
+      - run: pnpm run build
+      - run: pnpm run test
 
       # npm exchanges the GitHub OIDC token for a short-lived publish token.
       # No NPM_TOKEN secret is stored in this repository.

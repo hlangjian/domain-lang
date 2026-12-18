@@ -53,17 +53,26 @@ function stripQuotes(value: string): string {
   return value;
 }
 
-function typeRefName(ref: TypeRef): string {
+function typeRefName(ref: TypeRef | undefined): string {
+  if (!ref) {
+    return "";
+  }
   return ref.builtin ?? ref.target?.$refText ?? "";
 }
 
 function typeExpression(
-  ref: TypeRef,
+  ref: TypeRef | undefined,
   context: TypeReferenceContext
 ): TypeExpressionIR {
+  if (!ref) {
+    // Parser-recovery trees can contain incomplete fields/operations. Keep
+    // them as an unresolved-looking placeholder rather than throwing while
+    // validation/LSP is asking for the workspace analysis.
+    return { name: "", args: [], context };
+  }
   return {
     name: typeRefName(ref),
-    args: ref.args.map(arg => typeExpression(arg, "typeArgument")),
+    args: (ref.args ?? []).map(arg => typeExpression(arg, "typeArgument")),
     context,
     range: rangeOf(ref),
   };
@@ -202,6 +211,7 @@ export function fromLangiumFile(source: LangiumDomainSource): DomainModuleIR {
       declarationIR(declaration, source.path)
     ),
     range: rangeOf(source.ast),
+    headerRange: rangeOf(source.ast.module),
   };
 }
 

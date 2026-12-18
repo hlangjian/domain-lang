@@ -12,6 +12,10 @@
     "domain-lang-lsp": "./dist/lsp-server.js"
   },
   "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
     "./codegen-sdk": {
       "types": "./dist/codegen-sdk.d.ts",
       "import": "./dist/codegen-sdk.js"
@@ -49,6 +53,7 @@
     "typecheck:example": "tsc -p examples/order-flow/tsconfig.json --pretty false"
   },
   "dependencies": {
+    "domain-lang-core": "workspace:*",
     "langium": "4.5.0",
     "vscode-languageserver": "11.0.2"
   },

@@ -8,8 +8,8 @@ const generator: DomainGenerator = {
       a.path.localeCompare(b.path)
     )) {
       lines.push(`## ${module.boundary}.${module.name}`, "");
-      for (const declaration of module.ast.declarations) {
-        lines.push(`- ${declaration.$type} \`${declaration.name}\``);
+      for (const declaration of module.ir.declarations) {
+        lines.push(`- ${declaration.kind} \`${declaration.name}\``);
       }
       lines.push("");
     }

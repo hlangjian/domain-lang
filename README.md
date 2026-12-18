@@ -11,7 +11,9 @@ TypeScript emitter live in this repository.
 This is a pnpm workspace managed with Turborepo:
 
 ```text
-packages/compiler/       compiler, CLI, LSP, generators and tests (package domain-lang-cli)
+packages/core/           Langium-neutral IR, analyzer, generated-file contract (domain-lang-core)
+packages/schema/         TypeScript code-first builder and Infer (domain-lang-schema)
+packages/compiler/       Langium frontend, CLI, LSP and tests (package domain-lang-cli)
 tree-sitter-domain/      Tree-sitter grammar for syntax highlighting
 editors/zed/             grammar-only Zed extension
 docs/                    editor distribution and publishing notes
@@ -54,7 +56,12 @@ Implemented and tested:
 - TypeScript generator with simple type aliases, mutable data interfaces,
   string enums, discriminated unions, Error subclasses, and `OperationResult`
   service contracts.
-- CLI: `check`, `fmt [--check]` and `gen` (JSON output supported).
+- Langium-neutral Domain IR shared by the `.domain` frontend and a TypeScript
+  code-first builder (`domain-lang-schema` in this repo). The builder is a
+  Zod-like API with `Infer` and emits the same IR; see
+  [docs/CODE-FIRST.md](docs/CODE-FIRST.md).
+- CLI: `check`, `fmt [--check]`, and `gen` (also accepts `--schema model.ts`
+  for TypeScript code-first models; JSON output supported).
 - Example `packages/compiler/examples/order-flow` with two boundaries, generated TypeScript,
   hand-written consumer code, and compile-time negative tests.
 
@@ -74,6 +81,7 @@ Not yet production-ready:
 
 ```powershell
 pnpm install
+pnpm build
 pnpm langium:generate
 pnpm grammar:generate
 pnpm typecheck
@@ -83,6 +91,13 @@ pnpm fmt:example
 pnpm check:format:example
 pnpm generate:example
 pnpm typecheck:example
+```
+
+Generate directly from a TypeScript model without a `.domain` file:
+
+```powershell
+pnpm --dir packages/compiler exec tsx src/cli.ts gen `
+  --schema examples/order-flow-codefirst.ts --out generated --target typescript
 ```
 
 ### npm toolchain package

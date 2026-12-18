@@ -1,5 +1,5 @@
 import { DefaultScopeProvider, MapScope } from "langium";
-import type { AstNodeDescription, ReferenceInfo, Scope } from "langium";
+import type { AstNode, AstNodeDescription, ReferenceInfo, Scope } from "langium";
 import type { LangiumServices } from "langium/lsp";
 import type { DomainFile, TypeRef } from "./generated/ast.js";
 import { getWorkspaceAnalysis } from "./workspace-analysis.js";
@@ -37,21 +37,32 @@ export class DomainScopeProvider extends DefaultScopeProvider {
     }
 
     const descriptions: AstNodeDescription[] = [];
-    const add = (declaration: any, name: string, symbolModulePath: string): void => {
+    const add = (declaration: AstNode | undefined, name: string, symbolModulePath: string): void => {
+      if (!declaration) {
+        return;
+      }
       const document = snapshot.documentsByProjectPath.get(symbolModulePath);
       descriptions.push(this.descriptions.createDescription(declaration, name, document));
     };
 
     for (const symbol of analysisModule.symbols.values()) {
-      add(symbol.declaration, symbol.name, analysisModule.path);
+      add(
+        snapshot.langiumDeclarationsById.get(symbol.declaration.id),
+        symbol.name,
+        analysisModule.path
+      );
     }
     for (const binding of analysisModule.bindings.values()) {
       if (binding.kind === "symbol") {
-        add(binding.target.declaration, binding.localName, binding.target.module.path);
+        add(
+          snapshot.langiumDeclarationsById.get(binding.target.declaration.id),
+          binding.localName,
+          binding.target.module.path
+        );
       } else {
         for (const symbol of binding.target.symbols.values()) {
           add(
-            symbol.declaration,
+            snapshot.langiumDeclarationsById.get(symbol.declaration.id),
             `${binding.localName}.${symbol.name}`,
             binding.target.path
           );

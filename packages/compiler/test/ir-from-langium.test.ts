@@ -1,5 +1,9 @@
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { EmptyFileSystem } from "langium";
+import { parseHelper } from "langium/test";
+import { createDomainServices } from "../src/language/domain-module.js";
+import type { DomainFile } from "../src/language/generated/ast.js";
 import { loadProject } from "../src/project/load-project.js";
 import { fromLangiumSources } from "../src/ir/from-langium.js";
 import type {
@@ -12,13 +16,20 @@ const configPath = resolve("examples/order-flow/domain.config.json");
 
 async function exampleIr() {
   const project = await loadProject(configPath);
-  return fromLangiumSources(
-    [...project.analysis.modules.values()].map(module => ({
-      path: module.path,
-      boundary: module.boundary,
-      ast: module.ast,
-    }))
-  );
+  const services = createDomainServices(EmptyFileSystem).domain;
+  const parse = parseHelper<DomainFile>(services);
+  const sources = [];
+  for (const file of project.files) {
+    const document = await parse(file.text, {
+      documentUri: `file:///workspace/${file.projectPath}`,
+    });
+    sources.push({
+      path: file.projectPath,
+      boundary: file.boundary,
+      ast: document.parseResult.value,
+    });
+  }
+  return fromLangiumSources(sources);
 }
 
 describe("Domain IR Langium adapter", () => {
