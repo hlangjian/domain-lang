@@ -11,7 +11,7 @@ TypeScript emitter live in this repository.
 This is a pnpm workspace managed with Turborepo:
 
 ```text
-packages/compiler/       compiler, CLI, LSP, generators and tests (package domain-lang)
+packages/compiler/       compiler, CLI, LSP, generators and tests (package domain-lang-cli)
 tree-sitter-domain/      Tree-sitter grammar for syntax highlighting
 editors/zed/             grammar-only Zed extension
 docs/                    editor distribution and publishing notes
@@ -84,6 +84,16 @@ pnpm check:format:example
 pnpm generate:example
 pnpm typecheck:example
 ```
+
+### npm toolchain package
+
+The compiler package in `packages/compiler` is prepared for npm as
+`domain-lang-cli` (CLI bins `domain-lang` and `domain-lang-lsp`). Its first
+publish is still pending the account login; the GitHub Actions workflow
+`.github/workflows/publish.yml` publishes later versions via npm Trusted
+Publishing without an `NPM_TOKEN`. See
+[docs/NPM-PUBLISHING.md](docs/NPM-PUBLISHING.md) for the one-time first
+publish and trusted-publisher setup.
 
 CLI:
 

@@ -1,6 +1,8 @@
+#!/usr/bin/env node
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { fileURLToPath } from "node:url";
 import { generateTypeScript } from "./generators/typescript.js";
 import { loadProject } from "./project/load-project.js";
 import { formatLoadedProject } from "./project/format-project.js";
@@ -34,10 +36,10 @@ function printDiagnostics(diagnostics: SpikeDiagnostic[], io: CliIO): void {
 function usage(): string {
   return [
     "Usage:",
-    "  tsx src/cli.ts check --config domain.config.json [--json]",
-    "  tsx src/cli.ts fmt --config domain.config.json [--check] [--json]",
-    "  tsx src/cli.ts gen --config domain.config.json --out generated [--target typescript] [--json]",
-    "  tsx src/cli.ts gen --config domain.config.json --out generated --generator my-generator.ts [--json]",
+    "  domain-lang check --config domain.config.json [--json]",
+    "  domain-lang fmt --config domain.config.json [--check] [--json]",
+    "  domain-lang gen --config domain.config.json --out generated [--target typescript] [--json]",
+    "  domain-lang gen --config domain.config.json --out generated --generator my-generator.ts [--json]",
   ].join("\n");
 }
 
@@ -213,6 +215,9 @@ export async function runCli(argv: string[], io: CliIO = defaultIO): Promise<num
   return 2;
 }
 
-if (process.argv[1] && process.argv[1].endsWith("cli.ts")) {
+if (
+  process.argv[1] &&
+  resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   process.exitCode = await runCli(process.argv.slice(2));
 }

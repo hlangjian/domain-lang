@@ -8,10 +8,10 @@
 
 - `packages/compiler/src/lsp-server.ts` 已实现 LSP over stdio，支持 diagnostics、definition、references、completion、hover 和 formatting。
 - 该 server 目前依赖仓库里的 TypeScript 源码和 `tsx`。对外分发前需要先打包成可直接由 Node 运行的 JavaScript，或提供独立可执行文件。
-- 推荐把 `domain-lang` 做成 npm 包，暴露：
+- 已把 toolchain 准备为 npm 包 `domain-lang-cli`，暴露：
   - JS 版 `bin`：`domain-lang`、`domain-lang-lsp`；
-  - `exports`：供自定义生成器使用的类型。
-- 当前 npm 包名 `domain-lang` 查询时显示曾有一个已撤回的版本（`ERR_PNPM_UNPUBLISHED_PKG`）。正式发布前建议改用组织 scope，例如 `@your-scope/domain-lang`，并确认可用性。
+  - `exports`：`domain-lang-cli/codegen-sdk` 供自定义生成器使用的类型。
+- 旧名字 `domain-lang` 在 npm 上只剩一个已撤回版本的历史记录，因此采用当前未占用的 `domain-lang-cli`。构建、首次发布和 Trusted Publishing 步骤见 [NPM-PUBLISHING.md](NPM-PUBLISHING.md)。
 
 ## VS Code
 
@@ -116,7 +116,7 @@ editors/zed/
 - **Zed 发布首版不需要 LSP 构建**：现有 grammar-only 扩展只等待公开仓库、许可证文件（必须在扩展根目录，例如 `editors/zed/LICENSE`；MIT 是 Zed 接受的许可证之一）和 registry PR。
 - npm 发布可用本地登录 + OTP，不必依赖 Actions；若以后改用 npm Trusted Publishing，再添加 workflow 即可。
 
-2026-12-18：已创建公开仓库 <https://github.com/hlangjian/domain-lang>，把编译器、Tree-sitter grammar、Zed 扩展和 release 文档作为一个 monorepo 推送；仓库不包含 GitHub Actions workflow。Zed registry 的贡献政策明确要求由人类提交和回复 PR，因此机器人不代写 PR 文案或直接向上游提交 PR。
+2026-12-18：已创建公开仓库 <https://github.com/hlangjian/domain-lang>，把编译器、Tree-sitter grammar、Zed 扩展和 release 文档作为一个 monorepo 推送。现在唯一新增的 workflow 是 `.github/workflows/publish.yml`，只在 `v*` tag 或手动触发时运行 npm 发布（公开仓库标准 runner，无 `NPM_TOKEN`）。Zed registry 的贡献政策明确要求由人类提交和回复 PR，因此机器人不代写 PR 文案或直接向上游提交 PR。
 
 ## 建议的落地顺序
 

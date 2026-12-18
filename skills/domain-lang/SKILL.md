@@ -10,7 +10,7 @@ Use this guide whenever you read or modify files in this repository or write
 
 ## Repository map
 
-- `packages/compiler/` — package `domain-lang`: Langium grammar, semantic
+- `packages/compiler/` — package `domain-lang-cli`: Langium grammar, semantic
   analysis, CLI, LSP, formatters and TypeScript code generator.
 - `tree-sitter-domain/` — Tree-sitter grammar used only for editor syntax
   highlighting. It does not validate models.
@@ -26,6 +26,7 @@ repository root unless noted otherwise.
 
 ```powershell
 pnpm install
+pnpm build
 pnpm typecheck
 pnpm test
 pnpm check:example
@@ -48,6 +49,8 @@ pnpm --dir packages/compiler exec tsx src/cli.ts gen `
 
 `pnpm typecheck` and `pnpm test` use Turborepo (the root scripts filter to the
 compiler package). `pnpm grammar:generate` regenerates the Tree-sitter parser.
+`pnpm build` compiles `packages/compiler/src` to `dist` for the npm CLI package
+(`domain-lang-cli`, bins `domain-lang` and `domain-lang-lsp`).
 
 ## Language rules
 
@@ -119,7 +122,10 @@ CLI, custom generators and strict compilation of the checked-in example.
 - Publishing is a PR to `zed-industries/extensions` adding this repository as a
   submodule and an `extensions.toml` entry with `path = "editors/zed"`.
 - Read `docs/EDITOR-DISTRIBUTION.md` before publishing. There is no CI workflow
-  by default. Standard GitHub-hosted runners are free/unlimited on public
-  repositories; set a stop-usage budget before adding any Actions workflow.
+  by default except `.github/workflows/publish.yml`, which runs only on `v*` tags
+  or manual dispatch and uses npm Trusted Publishing (no `NPM_TOKEN`). Read
+  `docs/NPM-PUBLISHING.md` for the one-time first publish and trusted-publisher
+  setup. Standard GitHub-hosted runners are free/unlimited on public
+  repositories; set a stop-usage budget as a guard.
 - Do not claim semantic diagnostics, hover or go-to-definition from the Zed
   grammar extension. Those belong to the LSP path.
