@@ -1,7 +1,8 @@
 # Zed grammar extension
 
-This is a grammar-only Zed extension for `.domain` files. It needs no Rust/WASM
-code and does not start the domain-lang LSP.
+This is the grammar-only Zed extension for `.domain` files inside the
+[domain-lang monorepo](https://github.com/hlangjian/domain-lang). It needs no
+Rust/WASM code and does not start the domain-lang LSP.
 
 It provides:
 
@@ -12,45 +13,39 @@ It provides:
 
 ## Install locally
 
-The current `extension.toml` pins the local Tree-sitter grammar repository:
-
-```text
-../tree-sitter-domain  (a git repository at the rev pinned above)
-```
-
 1. Open Zed's command palette.
 2. Run `zed: install dev extension`.
 3. Select this `editors/zed` directory.
 4. Open a `.domain` file.
 
-Zed builds the grammar itself. On this Windows machine Rust is not needed for
-this grammar-only extension; Zed may still download its grammar build tooling.
+Zed builds the grammar itself. This grammar-only extension has no Rust code.
 If you see a grammar build error, check `zed: open log`.
 
-The `repository` value in `extension.toml` is a placeholder for publishing.
-For a personal dev extension it is not the grammar location; the `[grammars.domain]`
-entry is. Before submitting to Zed's extension registry, publish the grammar
-repository to GitHub and replace the `file:///...` URL with its HTTPS URL. The
-pinned `rev` can stay the same if the same commit is pushed.
+`extension.toml` pins `[grammars.domain]` to this same public monorepo,
+with `path = "tree-sitter-domain"` and the revision of the last grammar change.
+The extension is also installable from the Zed registry after the registry PR
+is merged.
 
 ## Updating the grammar
 
-After changing anything in `tree-sitter-domain`:
+After changing anything in `tree-sitter-domain`, commit the whole monorepo:
 
 ```powershell
-cd ../../tree-sitter-domain
-git add . && git commit -m "Update grammar"
+git add tree-sitter-domain editors/zed
+git commit -m "Update grammar"
 git rev-parse HEAD
 ```
 
 Then update `rev` in `extension.toml` to the new commit and run
 `zed: install dev extension` again.
 
-## Publishing later
+## Publishing
 
-Public registry publishing requires a public GitHub extension repository,
-an allowed license, English text, and a PR adding the repository as a submodule
-to `zed-industries/extensions` with an entry in `extensions.toml`. This is a
-grammar-only extension, so do not add a `language_servers` entry or Rust code.
+The public extension is `https://github.com/hlangjian/domain-lang`. To submit
+it, add that repository as a submodule under `extensions/domain-lang` in
+`zed-industries/extensions` and add an `extensions.toml` entry with
+`path = "editors/zed"` and the same version. The MIT license is in this
+directory as Zed requires. This is a grammar-only extension, so do not add a
+`language_servers` entry or Rust code.
 See Zed's [Publishing Guide](https://zed.dev/docs/extensions/publishing/publishing-guide)
 and [Prerequisites](https://zed.dev/docs/extensions/publishing/prerequisites).
