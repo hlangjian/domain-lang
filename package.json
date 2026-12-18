@@ -1,0 +1,24 @@
+{
+  "name": "domain-lang-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "packageManager": "pnpm@11.20.0",
+  "scripts": {
+    "langium:generate": "turbo run langium:generate --filter=domain-lang",
+    "grammar:generate": "turbo run generate --filter=tree-sitter-domain",
+    "cli": "pnpm --filter domain-lang cli",
+    "lsp": "pnpm --filter domain-lang lsp",
+    "typecheck": "turbo run typecheck --filter=domain-lang",
+    "test": "turbo run test --filter=domain-lang",
+    "check:example": "turbo run check:example --filter=domain-lang",
+    "fmt:example": "turbo run fmt:example --filter=domain-lang",
+    "check:format:example": "turbo run check:format:example --filter=domain-lang",
+    "generate:example": "turbo run generate:example --filter=domain-lang",
+    "typecheck:example": "turbo run typecheck:example --filter=domain-lang",
+    "check": "turbo run typecheck test check:example check:format:example"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.17"
+  }
+}

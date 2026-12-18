@@ -1,0 +1,37 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "tasks": {
+    "langium:generate": {
+      "cache": false,
+      "outputs": ["src/language/generated/**"]
+    },
+    "typecheck": {
+      "outputs": []
+    },
+    "test": {
+      "dependsOn": ["typecheck"],
+      "outputs": []
+    },
+    "check:example": {
+      "outputs": []
+    },
+    "fmt:example": {
+      "cache": false
+    },
+    "check:format:example": {
+      "outputs": []
+    },
+    "generate:example": {
+      "cache": false,
+      "outputs": ["examples/order-flow/generated/**"]
+    },
+    "typecheck:example": {
+      "dependsOn": ["generate:example"],
+      "outputs": []
+    },
+    "generate": {
+      "cache": false,
+      "outputs": ["src/parser.c", "src/grammar.json", "src/node-types.json"]
+    }
+  }
+}

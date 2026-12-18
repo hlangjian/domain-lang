@@ -1,0 +1,179 @@
+==================
+Types, imports, and descriptions
+==================
+
+@description Module docs.
+module ordering
+
+import { Money as Amount } from './pricing'
+import Pricing from './pricing'
+
+@description A model.
+model Order {
+  @description The customer reference.
+  customerId: bytes
+  total: Amount
+  prices: list<Pricing.Money>
+  lookup: map<string, optional<decimal>>
+}
+
+type OrderId = uuid
+
+enum Status {
+  Draft
+  Placed
+}
+
+union Result {
+  Confirmed(Order)
+  Pending
+}
+
+error NotFound {
+  id: OrderId
+}
+
+public event Submitted {
+  id: OrderId
+}
+
+---
+
+(source_file
+  (description)
+  (module_declaration
+    (qualified_name
+      (identifier)))
+  (import_statement
+    (import_specifier
+      (identifier)
+      (identifier))
+    (string))
+  (import_statement
+    (identifier)
+    (string))
+  (description)
+  (model_declaration
+    (identifier)
+    (description)
+    (field
+      (identifier)
+      (type_reference
+        (builtin_type)))
+    (field
+      (identifier)
+      (type_reference
+        (qualified_name
+          (identifier))))
+    (field
+      (identifier)
+      (type_reference
+        (builtin_type)
+        (type_arguments
+          (type_reference
+            (qualified_name
+              (identifier)
+              (identifier))))))
+    (field
+      (identifier)
+      (type_reference
+        (builtin_type)
+        (type_arguments
+          (type_reference
+            (builtin_type))
+          (type_reference
+            (builtin_type)
+            (type_arguments
+              (type_reference
+                (builtin_type))))))))
+  (type_alias_declaration
+    (identifier)
+    (type_reference
+      (builtin_type)))
+  (enum_declaration
+    (identifier)
+    (enum_member
+      (identifier))
+    (enum_member
+      (identifier)))
+  (union_declaration
+    (identifier)
+    (union_variant
+      (identifier)
+      (type_reference
+        (qualified_name
+          (identifier))))
+    (union_variant
+      (identifier)))
+  (error_declaration
+    (identifier)
+    (field
+      (identifier)
+      (type_reference
+        (qualified_name
+          (identifier)))))
+  (event_declaration
+    (identifier)
+    (field
+      (identifier)
+      (type_reference
+        (qualified_name
+          (identifier))))))
+
+==================
+Service and block description
+==================
+
+@description {
+  A block description with Markdown and nested braces.
+
+  ```json
+  {
+    "currency": "CNY"
+  }
+  ```
+}
+service Ordering {
+  @description Places an order.
+  place(
+    @description The customer.
+    customerId: bytes,
+    lines: list<string>
+  ): Result
+    errors { NotFound }
+
+  cancel(): void
+}
+
+---
+
+(source_file
+  (description)
+  (service_declaration
+    (identifier)
+    (description)
+    (operation_declaration
+      (identifier)
+      (description)
+      (parameter
+        (identifier)
+        (type_reference
+          (builtin_type)))
+      (parameter
+        (identifier)
+        (type_reference
+          (builtin_type)
+          (type_arguments
+            (type_reference
+              (builtin_type)))))
+      (type_reference
+        (qualified_name
+          (identifier)))
+      (errors_clause
+        (type_reference
+          (qualified_name
+            (identifier)))))
+    (operation_declaration
+      (identifier)
+      (type_reference
+        (builtin_type)))))

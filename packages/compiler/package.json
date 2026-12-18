@@ -1,0 +1,28 @@
+{
+  "name": "domain-lang",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "langium:generate": "langium generate",
+    "cli": "tsx src/cli.ts",
+    "lsp": "tsx src/lsp-server.ts --stdio",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --maxWorkers=1",
+    "check:example": "tsx src/cli.ts check --config examples/order-flow/domain.config.json",
+    "fmt:example": "tsx src/cli.ts fmt --config examples/order-flow/domain.config.json",
+    "check:format:example": "tsx src/cli.ts fmt --config examples/order-flow/domain.config.json --check",
+    "generate:example": "tsx src/cli.ts gen --config examples/order-flow/domain.config.json --out examples/order-flow/generated --target typescript",
+    "typecheck:example": "tsc -p examples/order-flow/tsconfig.json --pretty false"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "langium": "4.5.0",
+    "langium-cli": "4.5.0",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0",
+    "vscode-languageserver": "11.0.2"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "projectName": "Domain",
+  "languages": [
+    {
+      "id": "domain",
+      "grammar": "src/language/domain.langium",
+      "fileExtensions": [".domain"]
+    }
+  ],
+  "out": "src/language/generated",
+  "chevrotainParserConfig": {
+    "recoveryEnabled": true,
+    "nodeLocationTracking": "full",
+    "maxLookahead": 4
+  }
+}

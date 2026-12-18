@@ -1,0 +1,10 @@
+packages:
+  - "packages/*"
+  - "tree-sitter-domain"
+  - "editors/zed"
+
+allowBuilds:
+  esbuild: true
+  tree-sitter-cli: true
+onlyBuiltDependencies:
+  - esbuild

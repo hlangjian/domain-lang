@@ -1,0 +1,144 @@
+@description 订单模块，负责下单、订单状态和订单提交事件。
+module ordering
+
+import { Money } from './pricing'
+import Pricing from './pricing'
+
+@description 订单的唯一标识。
+type OrderId = uuid
+
+@description 客户编号。
+type CustomerId = uuid
+
+@description 商品库存单位。
+type Sku = string
+
+@description 订单来自哪个销售渠道。
+enum OrderChannel {
+  @description 网页下单。
+  Web
+  @description 移动应用下单。
+  Mobile
+}
+
+@description 提交订单时使用的商品行。
+model OrderLineDraft {
+  sku: Sku
+  quantity: int
+}
+
+@description 订单中的一条商品记录。
+model OrderLine {
+  sku: Sku
+  quantity: int
+  unitPrice: Pricing.Money
+}
+
+@description 订单进入已下单状态的时间信息。
+model Placement {
+  placedAt: instant
+}
+
+@description 订单取消的原因和时间。
+model Cancellation {
+  reason: string
+  cancelledAt: instant
+}
+
+@description 订单的生命周期状态。
+union OrderStatus {
+  @description 草稿，尚未提交。
+  Draft
+  @description 已提交，等待支付。
+  Placed(Placement)
+  @description 已取消。
+  Cancelled(Cancellation)
+}
+
+@description 订单聚合的数据视图。
+model Order {
+  id: OrderId
+  customerId: CustomerId
+  channel: OrderChannel
+  lines: list<OrderLine>
+  status: OrderStatus
+  @description 客户填写的可选备注。
+  note: optional<string>
+  @description 扩展属性。
+  attributes: map<string, string>
+}
+
+@description 已确认订单的类型包装。
+type ConfirmedOrder = Order
+
+@description 下单成功后返回的已确认信息。
+model OrderConfirmation {
+  orderId: OrderId
+  total: Money
+  confirmedAt: instant
+}
+
+@description 等待支付时需要的信息。
+model PaymentRequest {
+  orderId: OrderId
+  amount: Money
+}
+
+@description 下单请求的成功结果。
+union PlaceOrderResult {
+  @description 订单已确认。
+  Confirmed(OrderConfirmation)
+  @description 订单有效，但还需要完成支付。
+  AwaitingPayment(PaymentRequest)
+}
+
+@description 找不到对应客户。
+error CustomerNotFound {
+  customerId: CustomerId
+}
+
+@description 某个商品没有足够库存。
+error OutOfStock {
+  sku: Sku
+  requested: int
+  available: int
+}
+
+@description 订单已经取消，不能再次取消。
+error OrderAlreadyCancelled {
+  orderId: OrderId
+}
+
+@description 订单已经成功提交的集成事件。
+public event OrderSubmitted {
+  orderId: OrderId
+  customerId: CustomerId
+  channel: OrderChannel
+  lines: list<OrderLine>
+  total: Money
+  submittedAt: instant
+}
+
+@description 订单状态发生变化的领域事件，仅在销售边界内部使用。
+event OrderStatusChanged {
+  orderId: OrderId
+  status: OrderStatus
+}
+
+@description 下单服务。
+service OrderPlacement {
+  @description 校验客户与库存，并创建待支付的订单。
+  placeOrder(
+    @description 下单的客户编号。
+    customerId: CustomerId,
+    @description 客户选择的商品行草稿。
+    lines: list<OrderLineDraft>
+  ): PlaceOrderResult
+    errors { CustomerNotFound, OutOfStock }
+  @description 取消一个尚未进入配送的订单。
+  cancelOrder(
+    @description 要取消的订单编号。
+    orderId: OrderId
+  ): void
+    errors { OrderAlreadyCancelled }
+}

@@ -1,0 +1,85 @@
+grammar Domain
+
+entry DomainFile:
+    module=ModuleHeader?
+    imports+=Import*
+    declarations+=TopLevelDeclaration*;
+
+ModuleHeader:
+    description=DESCRIPTION?
+    'module' name=QualifiedName;
+
+Import:
+    'import' '{' names+=ImportSpecifier (',' names+=ImportSpecifier)* '}' 'from' path=STRING
+  | 'import' alias=ID 'from' path=STRING;
+
+ImportSpecifier:
+    importedName=ID ('as' alias=ID)?;
+
+TopLevelDeclaration:
+    TypeDecl | ServiceDecl;
+
+TypeDecl:
+    ModelDecl | TypeAliasDecl | EnumDecl | UnionDecl | ErrorDecl | EventDecl;
+
+TypeRef:
+    (target=[TypeDecl:QualifiedName] | builtin=BUILTIN)
+    ('<' args+=TypeRef (',' args+=TypeRef)* '>')?;
+
+ModelDecl:
+    description=DESCRIPTION?
+    'model' name=ID '{' fields+=Field* '}';
+
+Field:
+    description=DESCRIPTION?
+    name=ID ':' type=TypeRef;
+
+TypeAliasDecl:
+    description=DESCRIPTION?
+    'type' name=ID '=' target=TypeRef;
+
+EnumDecl:
+    description=DESCRIPTION?
+    'enum' name=ID '{' members+=EnumMember* '}';
+
+EnumMember:
+    description=DESCRIPTION?
+    name=ID;
+
+UnionDecl:
+    description=DESCRIPTION?
+    'union' name=ID '{' variants+=UnionVariant* '}';
+
+UnionVariant:
+    description=DESCRIPTION?
+    name=ID ('(' payload=TypeRef ')')?;
+
+ErrorDecl:
+    description=DESCRIPTION?
+    'error' name=ID '{' fields+=Field* '}';
+
+EventDecl:
+    description=DESCRIPTION?
+    isPublic?='public'? 'event' name=ID '{' fields+=Field* '}';
+
+ServiceDecl:
+    description=DESCRIPTION?
+    'service' name=ID '{' operations+=Operation* '}';
+
+Operation:
+    description=DESCRIPTION?
+    name=ID '(' (params+=Parameter (',' params+=Parameter)*)? ')' ':' result=TypeRef
+    ('errors' '{' (errors+=TypeRef (',' errors+=TypeRef)*)? '}')?;
+
+Parameter:
+    description=DESCRIPTION?
+    name=ID ':' type=TypeRef;
+
+QualifiedName returns string:
+    ID ('.' ID)*;
+
+hidden terminal WS: /[ \t\r\n]+/;
+terminal DESCRIPTION: /@description/;
+terminal BUILTIN: /(?:bool|string|bytes|int|long|decimal|uuid|date|time|datetime|instant|duration|void|list|map|optional)(?![_a-zA-Z0-9])/;
+terminal ID: /[_a-zA-Z][\w_]*/;
+terminal STRING: /'[^'\r\n]*'|"[^"\r\n]*"/;

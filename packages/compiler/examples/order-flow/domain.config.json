@@ -1,0 +1,6 @@
+{
+  "boundaries": {
+    "sales": "domain/sales",
+    "fulfillment": "domain/fulfillment"
+  }
+}

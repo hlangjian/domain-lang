@@ -1,0 +1,125 @@
+---
+name: domain-lang
+description: Work on the domain-lang repository or edit .domain models. Use for the Langium compiler, CLI, LSP, TypeScript generator, incremental analysis, Tree-sitter grammar, or Zed extension in this pnpm/Turborepo monorepo. Includes the language rules, edit/regeneration workflow, validation commands, invariants, and release pointers.
+---
+
+# domain-lang agent guide
+
+Use this guide whenever you read or modify files in this repository or write
+`.domain` source files.
+
+## Repository map
+
+- `packages/compiler/` — package `domain-lang`: Langium grammar, semantic
+  analysis, CLI, LSP, formatters and TypeScript code generator.
+- `tree-sitter-domain/` — Tree-sitter grammar used only for editor syntax
+  highlighting. It does not validate models.
+- `editors/zed/` — grammar-only Zed extension. It has no Rust code and does not
+  start the LSP. Its `extension.toml` pins a monorepo commit for the grammar.
+- `docs/` — editor distribution research and publishing notes.
+- `skills/domain-lang/` — this guide.
+
+The repository is a pnpm workspace managed with Turborepo. Run commands from the
+repository root unless noted otherwise.
+
+## Commands
+
+```powershell
+pnpm install
+pnpm typecheck
+pnpm test
+pnpm check:example
+pnpm check:format:example
+pnpm generate:example
+pnpm typecheck:example
+pnpm grammar:generate
+pnpm lsp
+```
+
+Run the CLI inside the compiler package:
+
+```powershell
+pnpm --dir packages/compiler exec tsx src/cli.ts check --config examples/order-flow/domain.config.json --json
+pnpm --dir packages/compiler exec tsx src/cli.ts fmt --config examples/order-flow/domain.config.json --check
+pnpm --dir packages/compiler exec tsx src/cli.ts gen `
+  --config examples/order-flow/domain.config.json `
+  --out examples/order-flow/generated --target typescript
+```
+
+`pnpm typecheck` and `pnpm test` use Turborepo (the root scripts filter to the
+compiler package). `pnpm grammar:generate` regenerates the Tree-sitter parser.
+
+## Language rules
+
+- Source of truth: `packages/compiler/src/language/domain.langium`.
+- Description metadata is `@description inline Markdown` or an indented
+  `@description { ... }` block. There is no ordinary comment syntax. Preserve
+  the custom token matcher in `src/language/description.ts`.
+- Top-level: optional module header, imports, then `model`, `type`, `enum`,
+  `union`, `error`, optional `public` `event`, and `service`.
+- `type X = Y` is a transparent alias. Do not generate brands or wrappers.
+- `union` is closed and at least one variant must carry a payload
+  (`Variant(Type)`). Generated branches use `kind` as the tag and `value` for the
+  payload inside a same-name `declare namespace`.
+- Errors generate classes extending `Error` with `static readonly code` and
+  instance `data`; only that code field is intentionally readonly.
+- `list<T>`, `map<K,V>`, `optional<T>` are built-ins. `optional` is only allowed
+  as the complete field/parameter type; `void` only as a Service result.
+- Boundary public closure is seeded by `public event`. Non-public declarations
+  cannot be reached across a boundary (`DSL4002`), and a plain `event` leaking
+  into the public closure is an error (`DSL4003`).
+- No default values, constraints, invariants, ordinary comments, or additional
+  scalar types should be invented without changing the language grammar,
+  analyzer, generator, tests and examples together.
+
+## Semantic analysis and LSP
+
+- `src/language/project-analysis.ts` is the full semantic analyzer.
+- `src/language/incremental-project-analysis.ts` is the module-level incremental
+  analyzer used by the LSP. A changed module invalidates its transitive import
+  dependents (old and new import graphs); unrelated modules reuse state.
+- `src/language/workspace-analysis.ts` owns the per-LSP shared cache.
+- Boundary directories come from workspace-root `domain.config.json`; without
+  it the first child directory is the boundary.
+- Hover text comes from `@description`, not comments.
+- `src/cli.ts` has `check`, `fmt [--check]` and `gen`; `--json` is supported.
+- Custom generators export a `DomainGenerator` from
+  `src/codegen-sdk.ts` and load with `gen --generator file.ts`.
+  Returned paths are relative to the output directory; never touch the
+  filesystem from a generator.
+
+## Edit and regeneration workflow
+
+1. If the grammar changes, edit `packages/compiler/src/language/domain.langium`
+   and run `pnpm langium:generate`.
+2. Edit code/tests. `src/language/generated/` and
+   `examples/order-flow/generated/` are generated; never hand-edit them.
+3. If examples or the generator change, run `pnpm generate:example` and then
+   `pnpm typecheck:example`.
+4. Run `pnpm typecheck`, `pnpm test`, `pnpm check:format:example` and
+   `pnpm check:example`.
+5. If syntax changed, update the Tree-sitter grammar as well:
+   - grammar: `tree-sitter-domain/grammar.js`
+   - special token scanner: `tree-sitter-domain/src/scanner.c`
+   - commit it; then update the monorepo commit in
+     `editors/zed/extension.toml` (`[grammars.domain].rev`)
+   - run `pnpm grammar:generate` and validate examples with Tree-sitter.
+
+Tests live in `packages/compiler/test/`. They verify description lexing,
+semantic validation, incremental invalidation, LSP providers/server, formatter,
+CLI, custom generators and strict compilation of the checked-in example.
+
+## Zed extension and publishing
+
+- `editors/zed` is grammar-only: do not add `Cargo.toml`, Rust code, or a
+  `language_servers` table for this read-only highlighting extension.
+- It relies on `tree-sitter-domain/`. In the monorepo `extension.toml` points at
+  the public repository and uses `path = "tree-sitter-domain"` with a pinned
+  commit; the license file must remain at `editors/zed/` root (MIT).
+- Publishing is a PR to `zed-industries/extensions` adding this repository as a
+  submodule and an `extensions.toml` entry with `path = "editors/zed"`.
+- Read `docs/EDITOR-DISTRIBUTION.md` before publishing. There is no CI workflow
+  by default. Standard GitHub-hosted runners are free/unlimited on public
+  repositories; set a stop-usage budget before adding any Actions workflow.
+- Do not claim semantic diagnostics, hover or go-to-definition from the Zed
+  grammar extension. Those belong to the LSP path.
