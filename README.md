@@ -117,9 +117,10 @@ The `tree-sitter-domain` directory contains the Tree-sitter grammar. The
 no language-server entry, suitable for reading `.domain` files in Zed.
 
 In Zed run `zed: install dev extension` and select `editors/zed`. The local
-`extension.toml` pins the sibling grammar repository with a `file:///` URL and
-its current commit. After a grammar change, commit it in `tree-sitter-domain`
-and update `rev` in [editors/zed/extension.toml](editors/zed/extension.toml).
+`extension.toml` points at this public monorepo (`hlangjian/domain-lang`), pins
+the grammar commit and uses `path = "tree-sitter-domain"`. After a grammar
+change, commit the monorepo and update `rev` in
+[editors/zed/extension.toml](editors/zed/extension.toml).
 See [editors/zed/README.md](editors/zed/README.md) for the publishing notes.
 
 ## Example project

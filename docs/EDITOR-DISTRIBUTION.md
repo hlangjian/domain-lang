@@ -2,7 +2,7 @@
 
 日期：2026-12-18
 
-目标：让 `.domain` 在 VS Code 和 Zed 中得到 LSP 支持，并明确公开发布需要哪些账号、凭据和步骤。本文以调研结论为主。本轮已经先交付了 **只有 grammar、没有 Rust 的 Zed 扩展** 与 `tree-sitter-domain`；LSP 扩展尚未创建，尚未发布任何扩展。
+目标：让 `.domain` 在 VS Code 和 Zed 中得到 LSP 支持，并明确公开发布需要哪些账号、凭据和步骤。本轮已交付 **只有 grammar、没有 Rust 的 Zed 扩展** 与 `tree-sitter-domain`，并整理为公开的 pnpm + Turborepo monorepo：<https://github.com/hlangjian/domain-lang>。Zed registry PR 由仓库作者本人按 Zed 的 AI policy 审阅和提交；LSP 扩展尚未创建。
 
 ## 当前可复用的基础
 
@@ -62,9 +62,9 @@ editors/vscode/
 
 - `tree-sitter-domain/`：已生成并提交 parser，`grammar.js` + 外部 scanner 支持单行和缩进块 `@description`（块内可含嵌套花括号）。
 - `editors/zed/`：已包含 `extension.toml`、`languages/domain/config.toml`、`highlights.scm`、`brackets.scm`、`outline.scm`；**没有 `Cargo.toml`、Rust 代码或 `language_servers`**。
-- `extension.toml` 当前把 `[grammars.domain]` 指向本机 `tree-sitter-domain` 的 `file:///...` 地址及该仓库的提交；可直接作为 Zed **dev extension** 的候选目录。
+- `extension.toml` 把 `[grammars.domain]` 指向同一个 monorepo（`https://github.com/hlangjian/domain-lang`），用 `path = "tree-sitter-domain"` 和固定的提交引用 grammar；可直接作为 Zed **dev extension** 的候选目录。
 - 已通过 `tree-sitter generate`、Tree-sitter corpus（2 个解析用例）及 `tree-sitter parse` 对三个示例文件的验证；highlight query 也已用 Tree-sitter CLI 加载验证。尚未在 Zed 窗口里实际安装 UI 验证，也未执行 Zed 的 WASM grammar 构建。
-- 目前 `extension.toml` 的 `repository` 是占位地址；公开发布前需要换成真实公开仓库。仓库内没有许可证文件，正式提交前需要选定允许的许可证。
+- 仓库使用 MIT 许可证，根目录和 `editors/zed/LICENSE` 都已包含许可证文本；`extension.toml` 的 `repository` 已指向公开 monorepo。
 
 ### 运行所需组成
 
@@ -85,7 +85,7 @@ editors/zed/
 关键点：
 
 - `extension.toml` 声明 `language_servers.domain-lang`，并列出 languages；`languages/domain/config.toml` 必须指出 `@domain` 文件的 `path_suffixes = [".domain"]` 和一个 tree-sitter grammar。
-- **Zed 需要 Tree-sitter grammar 才能注册语言。** 现在已有 `tree-sitter-domain`，发布时需将它的 Git 仓库公开（含被 pin 的提交）并把 `extension.toml` 的 `repository` 从 `file:///...` 换成 HTTPS URL；`[grammars.*].rev` 继续固定该提交即可。
+- **Zed 需要 Tree-sitter grammar 才能注册语言。** 现在已有 `tree-sitter-domain`，并在公开 monorepo 中由 `[grammars.domain]` 的 `path` 和固定 `rev` 引用。
 - Rust 侧实现 `zed::Extension` 的 `language_server_command` 返回启动命令。按 [Language Servers](https://zed.dev/docs/extensions/languages) 的 API，命令为 `zed::Command`，可以用 `--stdio` 启动我们的 server。
 - Zed 发布规则要求 LSP 扩展**不要内嵌语言服务器二进制**，而应通过 API 下载或在用户路径里查找。因此需要一个可下载的发布物：
   1. 最省事：发布 npm 包，扩展用 Zed API 的 npm 安装/下载能力，或调用已有 `node` + 包内 JS；
@@ -116,13 +116,13 @@ editors/zed/
 - **Zed 发布首版不需要 LSP 构建**：现有 grammar-only 扩展只等待公开仓库、许可证文件（必须在扩展根目录，例如 `editors/zed/LICENSE`；MIT 是 Zed 接受的许可证之一）和 registry PR。
 - npm 发布可用本地登录 + OTP，不必依赖 Actions；若以后改用 npm Trusted Publishing，再添加 workflow 即可。
 
-2026-12-18 检查了当前机器：Edge 登录的 GitHub 账号为 `hlangjian`，`gh` CLI 也已登录该账号（有 `repo`、`workflow` scope）；`gh repo list` 没有发现 `domain-lang`、`domain-lang-zed`、`tree-sitter-domain`、`domain-lang-vsix` 等仓库，可新建。尚未执行创建公开仓库、公开推送或 registry PR。
+2026-12-18：已创建公开仓库 <https://github.com/hlangjian/domain-lang>，把编译器、Tree-sitter grammar、Zed 扩展和 release 文档作为一个 monorepo 推送；仓库不包含 GitHub Actions workflow。Zed registry 的贡献政策明确要求由人类提交和回复 PR，因此机器人不代写 PR 文案或直接向上游提交 PR。
 
 ## 建议的落地顺序
 
 1. 先把 LSP server/CLI 编译成可直接执行的 JS 发行物，选定包名与发布账号（npm 发布需要 npm 账号及 2FA/自动化 token）。
 2. 实现 `editors/vscode` 并用 `vsce package` 做本地 `.vsix` 验证；再决定是否办 Microsoft publisher 并配置 GitHub Actions Trusted Publishing。
-3. grammar-only 的 `tree-sitter-domain` 与 `editors/zed` 已完成；接下来只需公开仓库、改 `file://` grammar URL 为 HTTPS、选择许可证并提交 Zed registry PR（本机 `zed: install dev extension` 验证可先做）。
+3. grammar-only 的 `tree-sitter-domain` 与 `editors/zed` 已完成并推送到公开 monorepo；作者本人在 Zed 里验证 dev extension 后，按 Zed AI policy 审阅并提交 registry PR。
 4. 之后再实现带 LSP 的 Zed 扩展与 VS Code 扩展；两者都不影响本地先用 dev extension 和 `.vsix`。
 
-本轮已构建并验证 grammar-only Zed 扩展的 Tree-sitter 部分；未执行账号注册、`.vsix` 构建、带 LSP 的 Rust Zed 扩展构建或发布操作。这些需要你提供/办理账号、公开仓库或本机安装 Rust 工具链后再继续。
+本轮已构建并验证 grammar-only Zed 扩展的 Tree-sitter 部分并推送到公开 monorepo；未执行账号注册、`.vsix` 构建、带 LSP 的 Rust Zed 扩展构建或 registry 提交。这些需要你提供/办理账号、公开仓库或本机安装 Rust 工具链后再继续。
