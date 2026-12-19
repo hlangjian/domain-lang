@@ -110,6 +110,9 @@ package also exposes programmatic exports (`analyzeProgram`,
   it the first child directory is the boundary.
 - Hover text comes from `@description`, not comments.
 - `src/cli.ts` has `check`, `fmt [--check]` and `gen`; `--json` is supported.
+- Experimental `endpoint`/`api` declarations are part of the same grammar;
+  `docs/API-EXPERIMENT.md` documents the syntax and validation codes.
+  `pnpm check:api-example` checks `examples/api-flow`.
 - Custom generators export a `DomainGenerator` from
   `src/codegen-sdk.ts` and load with `gen --generator file.ts`.
   Returned paths are relative to the output directory; never touch the

@@ -30,6 +30,9 @@ export interface DomainModuleIR {
   readonly description?: string;
   readonly imports: ImportIR[];
   readonly declarations: DeclarationIR[];
+  /** Experimental HTTP contract declarations (kept separate from domain declarations). */
+  readonly endpoints?: EndpointIR[];
+  readonly apis?: ApiIR[];
   readonly range?: SourceRange;
   /** Range of the explicit `module` header, when present. */
   readonly headerRange?: SourceRange;
@@ -149,7 +152,12 @@ export type TypeReferenceContext =
   | "errorReference"
   | "aliasTarget"
   | "unionPayload"
-  | "typeArgument";
+  | "typeArgument"
+  | "apiPath"
+  | "apiQuery"
+  | "apiHeader"
+  | "apiRequestBody"
+  | "apiResponseBody";
 
 export interface TypeExpressionIR {
   /** Raw written name: a builtin name or a (possibly qualified) user type name. */
@@ -161,6 +169,78 @@ export interface TypeExpressionIR {
   readonly targetId?: SymbolId;
   readonly args: TypeExpressionIR[];
   readonly context: TypeReferenceContext;
+  readonly range?: SourceRange;
+}
+
+export type HttpMethod =
+  | "GET"
+  | "POST"
+  | "PUT"
+  | "PATCH"
+  | "DELETE"
+  | "HEAD"
+  | "OPTIONS";
+
+export interface HeaderFieldIR {
+  readonly name: string;
+  readonly type: TypeExpressionIR;
+  readonly required: boolean;
+  readonly description?: string;
+  readonly range?: SourceRange;
+}
+
+export interface PathParameterIR {
+  readonly name: string;
+  readonly type: TypeExpressionIR;
+  readonly range?: SourceRange;
+}
+
+export interface QueryParameterIR {
+  readonly name: string;
+  readonly type: TypeExpressionIR;
+  readonly required: boolean;
+  readonly range?: SourceRange;
+}
+
+export interface EndpointRequestIR {
+  readonly path: PathParameterIR[];
+  readonly query: QueryParameterIR[];
+  readonly headers: HeaderFieldIR[];
+  readonly body?: TypeExpressionIR;
+  readonly range?: SourceRange;
+}
+
+export interface EndpointResponseIR {
+  readonly name: string;
+  readonly contentType?: string;
+  readonly statusCode: number;
+  readonly headers: HeaderFieldIR[];
+  readonly body?: TypeExpressionIR;
+  readonly description?: string;
+  readonly range?: SourceRange;
+}
+
+export interface EndpointIR {
+  readonly id: SymbolId;
+  readonly name: string;
+  readonly description?: string;
+  readonly method: HttpMethod;
+  readonly path: string;
+  readonly request: EndpointRequestIR;
+  readonly responses: EndpointResponseIR[];
+  readonly range?: SourceRange;
+}
+
+export interface EndpointReferenceIR {
+  readonly name: string;
+  readonly range?: SourceRange;
+}
+
+export interface ApiIR {
+  readonly id: SymbolId;
+  readonly name: string;
+  readonly description?: string;
+  readonly endpointRefs: EndpointReferenceIR[];
   readonly range?: SourceRange;
 }
 

@@ -1,9 +1,11 @@
 import { posix } from "node:path";
 import { isTypeDeclarationIR, modulePathFromSymbolId } from "./types.js";
 import type {
+  ApiIR,
   DeclarationIR,
   DomainModuleIR,
   DomainProgramIR,
+  EndpointIR,
   SourceRange,
   SymbolId,
   TypeDeclarationIR,
@@ -26,6 +28,13 @@ export interface SymbolInfo {
   readonly outgoing: Set<SymbolInfo>;
 }
 
+export interface EndpointInfo {
+  readonly id: SymbolId;
+  readonly name: string;
+  readonly declaration: EndpointIR;
+  readonly module: ModuleInfo;
+}
+
 export type ImportBinding =
   | {
       readonly kind: "symbol";
@@ -38,6 +47,12 @@ export type ImportBinding =
       readonly localName: string;
       readonly target: ModuleInfo;
       readonly range?: SourceRange;
+    }
+  | {
+      readonly kind: "endpoint";
+      readonly localName: string;
+      readonly target: EndpointInfo;
+      readonly range?: SourceRange;
     };
 
 export interface ModuleInfo {
@@ -46,6 +61,7 @@ export interface ModuleInfo {
   readonly name: string;
   readonly ir: DomainModuleIR;
   readonly symbols: Map<string, SymbolInfo>;
+  readonly endpoints: Map<string, EndpointInfo>;
   readonly bindings: Map<string, ImportBinding>;
 }
 
@@ -181,6 +197,32 @@ export function operationReferences(service: DeclarationIR): TypeExpressionIR[] 
   ]);
 }
 
+/** Type references belonging to one experimental HTTP endpoint declaration. */
+export function endpointTypeReferences(endpoint: EndpointIR): TypeExpressionIR[] {
+  const references: TypeExpressionIR[] = [];
+  for (const parameter of endpoint.request.path) {
+    references.push(parameter.type);
+  }
+  for (const parameter of endpoint.request.query) {
+    references.push(parameter.type);
+  }
+  for (const header of endpoint.request.headers) {
+    references.push(header.type);
+  }
+  if (endpoint.request.body) {
+    references.push(endpoint.request.body);
+  }
+  for (const response of endpoint.responses) {
+    for (const header of response.headers) {
+      references.push(header.type);
+    }
+    if (response.body) {
+      references.push(response.body);
+    }
+  }
+  return references;
+}
+
 function addTargetDependencies(
   expression: TypeExpressionIR,
   dependencies: Set<string>
@@ -215,6 +257,11 @@ export function collectModuleDependencies(module: DomainModuleIR): Set<string> {
       addTargetDependencies(reference, dependencies);
     }
   }
+  for (const endpoint of module.endpoints ?? []) {
+    for (const reference of endpointTypeReferences(endpoint)) {
+      addTargetDependencies(reference, dependencies);
+    }
+  }
   return dependencies;
 }
 
@@ -246,6 +293,7 @@ export function createModuleState(ir: DomainModuleIR): ModuleAnalysisState {
     name,
     ir,
     symbols: new Map(),
+    endpoints: new Map(),
     bindings: new Map(),
   };
 
@@ -271,6 +319,38 @@ export function createModuleState(ir: DomainModuleIR): ModuleAnalysisState {
       declaration,
       module: info,
       outgoing: new Set(),
+    });
+  }
+  for (const endpoint of ir.endpoints ?? []) {
+    if (declaredNames.has(endpoint.name)) {
+      diagnostics.push({
+        code: "DSL2002",
+        severity: "error",
+        message: `duplicate declaration '${endpoint.name}' in module '${filePath}'`,
+        file: filePath,
+        range: endpoint.range,
+      });
+      continue;
+    }
+    declaredNames.add(endpoint.name);
+    info.endpoints.set(endpoint.name, {
+      id: endpoint.id,
+      name: endpoint.name,
+      declaration: endpoint,
+      module: info,
+    });
+  }
+  for (const api of ir.apis ?? []) {
+    if (!declaredNames.has(api.name)) {
+      declaredNames.add(api.name);
+      continue;
+    }
+    diagnostics.push({
+      code: "DSL2002",
+      severity: "error",
+      message: `duplicate declaration '${api.name}' in module '${filePath}'`,
+      file: filePath,
+      range: api.range,
     });
   }
 
@@ -305,18 +385,23 @@ export function bindModuleImports(
     if (importNode.names.length > 0) {
       for (const specifier of importNode.names) {
         const localName = specifier.alias ?? specifier.importedName;
-        const target = targetState.info.symbols.get(specifier.importedName);
-        if (!target) {
+        const typeTarget = targetState.info.symbols.get(specifier.importedName);
+        const endpointTarget = targetState.info.endpoints.get(specifier.importedName);
+        if (!typeTarget && !endpointTarget) {
           diagnostics.push({
             code: "DSL2003",
             severity: "error",
-            message: `module '${targetPath}' declares no importable type '${specifier.importedName}'`,
+            message: `module '${targetPath}' declares no importable declaration '${specifier.importedName}'`,
             file: info.path,
             range: specifier.range,
           });
           continue;
         }
-        if (info.symbols.has(localName) || info.bindings.has(localName)) {
+        if (
+          info.symbols.has(localName) ||
+          info.endpoints.has(localName) ||
+          info.bindings.has(localName)
+        ) {
           diagnostics.push({
             code: "DSL2004",
             severity: "error",
@@ -326,15 +411,28 @@ export function bindModuleImports(
           });
           continue;
         }
+        if (endpointTarget) {
+          info.bindings.set(localName, {
+            kind: "endpoint",
+            localName,
+            target: endpointTarget,
+            range: specifier.range,
+          });
+          continue;
+        }
         info.bindings.set(localName, {
           kind: "symbol",
           localName,
-          target,
+          target: typeTarget!,
           range: specifier.range,
         });
       }
     } else if (importNode.alias) {
-      if (info.symbols.has(importNode.alias) || info.bindings.has(importNode.alias)) {
+      if (
+        info.symbols.has(importNode.alias) ||
+        info.endpoints.has(importNode.alias) ||
+        info.bindings.has(importNode.alias)
+      ) {
         diagnostics.push({
           code: "DSL2004",
           severity: "error",
@@ -378,6 +476,35 @@ export function resolveNamedReference(
     const binding = module.bindings.get(segments[0]);
     if (binding?.kind === "namespace") {
       return binding.target.symbols.get(segments[1]);
+    }
+  }
+  return undefined;
+}
+
+export function lookupEndpointUnqualified(
+  module: ModuleInfo,
+  name: string
+): EndpointInfo | undefined {
+  const local = module.endpoints.get(name);
+  if (local) {
+    return local;
+  }
+  const binding = module.bindings.get(name);
+  return binding?.kind === "endpoint" ? binding.target : undefined;
+}
+
+export function resolveEndpointReference(
+  module: ModuleInfo,
+  name: string
+): EndpointInfo | undefined {
+  const segments = name.split(".");
+  if (segments.length === 1) {
+    return lookupEndpointUnqualified(module, segments[0]);
+  }
+  if (segments.length === 2) {
+    const binding = module.bindings.get(segments[0]);
+    if (binding?.kind === "namespace") {
+      return binding.target.endpoints.get(segments[1]);
     }
   }
   return undefined;
@@ -430,6 +557,11 @@ export function analyzeModuleReferences(
     }
     for (const ref of declarationTargets(declaration)) {
       visit(ref, symbol);
+    }
+  }
+  for (const endpoint of info.ir.endpoints ?? []) {
+    for (const ref of endpointTypeReferences(endpoint)) {
+      visit(ref);
     }
   }
 }
@@ -503,6 +635,138 @@ export function validateModule(state: ModuleAnalysisState): void {
       seen.add(field.name);
     }
   };
+
+  const transportScalars = new Set([
+    "string",
+    "int",
+    "long",
+    "decimal",
+    "bool",
+    "uuid",
+    "date",
+    "time",
+    "datetime",
+    "instant",
+    "duration",
+  ]);
+  const headerNamePattern = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
+  const mediaTypePattern =
+    /^[A-Za-z0-9!#$&^_.+-]+\/[A-Za-z0-9!#$&^_.+-]+(?:\s*;\s*[A-Za-z0-9!#$&^_.+-]+=(?:[A-Za-z0-9!#$&^_.+-]+|"[^"]*"))*$/;
+  const reservedHeaders = new Set([
+    "content-type",
+    "content-length",
+    "transfer-encoding",
+    "connection",
+    "host",
+  ]);
+
+  const isTransportScalar = (
+    ref: TypeExpressionIR,
+    seenAliases = new Set<TypeDeclarationIR>()
+  ): boolean => {
+    const resolution = resolvedTypes.get(ref);
+    if (!resolution) {
+      return true; // unresolved references already produce DSL3001
+    }
+    if (resolution.kind === "builtin") {
+      return transportScalars.has(resolution.name);
+    }
+    const declaration = resolution.symbol.declaration;
+    if (declaration.kind === "enum") {
+      return true;
+    }
+    if (declaration.kind === "typeAlias") {
+      if (seenAliases.has(declaration)) {
+        return true;
+      }
+      seenAliases.add(declaration);
+      return isTransportScalar(declaration.target, seenAliases);
+    }
+    return false;
+  };
+
+  const isHeaderOrQueryType = (ref: TypeExpressionIR): boolean => {
+    const resolution = resolvedTypes.get(ref);
+    if (resolution?.kind === "builtin" && resolution.name === "list") {
+      return ref.args.length === 1 && isTransportScalar(ref.args[0]);
+    }
+    return isTransportScalar(ref);
+  };
+
+  const validateHeaderSet = (
+    headers: EndpointIR["request"]["headers"],
+    response: boolean,
+    endpointName: string
+  ): void => {
+    const seen = new Set<string>();
+    for (const header of headers) {
+      const normalized = header.name.toLowerCase();
+      if (!headerNamePattern.test(header.name)) {
+        diagnostics.push({
+          code: "DSL6008",
+          severity: "error",
+          message: `invalid HTTP header name '${header.name}' in endpoint '${endpointName}'`,
+          file: info.path,
+          range: header.range,
+        });
+      }
+      if (reservedHeaders.has(normalized)) {
+        diagnostics.push({
+          code: "DSL6008",
+          severity: "error",
+          message: `header '${header.name}' is managed by the API structure and cannot be declared in ${response ? "response" : "request"} headers`,
+          file: info.path,
+          range: header.range,
+        });
+      }
+      if (seen.has(normalized)) {
+        diagnostics.push({
+          code: "DSL6007",
+          severity: "error",
+          message: `duplicate ${response ? "response" : "request"} header '${header.name}' in endpoint '${endpointName}'`,
+          file: info.path,
+          range: header.range,
+        });
+      }
+      seen.add(normalized);
+      if (!isHeaderOrQueryType(header.type)) {
+        diagnostics.push({
+          code: "DSL6008",
+          severity: "error",
+          message: `header '${header.name}' must use a scalar, enum, scalar alias, or list of scalar values`,
+          file: info.path,
+          range: header.type.range ?? header.range,
+        });
+      }
+    }
+  };
+
+  const readPathPlaceholders = (
+    path: string
+  ): { names: string[]; error?: string } => {
+    const names: string[] = [];
+    for (let index = 0; index < path.length; index++) {
+      const character = path[index];
+      if (character === "{") {
+        const end = path.indexOf("}", index + 1);
+        if (end < 0) {
+          return { names, error: "unclosed '{' in endpoint path" };
+        }
+        const name = path.slice(index + 1, end);
+        if (!/^[_a-zA-Z][\w_]*$/.test(name)) {
+          return { names, error: `invalid path placeholder '{${name}}'` };
+        }
+        names.push(name);
+        index = end;
+      } else if (character === "}") {
+        return { names, error: "unmatched '}' in endpoint path" };
+      }
+    }
+    return { names };
+  };
+
+  const normalizedRouteShape = (path: string): string =>
+    path.replace(/\{[^{}]*\}/g, "{}");
 
   for (const declaration of info.ir.declarations) {
     if (declaration.kind === "service") {
@@ -625,6 +889,230 @@ export function validateModule(state: ModuleAnalysisState): void {
           });
         }
         break;
+      }
+    }
+  }
+
+  for (const endpoint of info.ir.endpoints ?? []) {
+    for (const reference of endpointTypeReferences(endpoint)) {
+      checkBuiltinUsage(reference);
+    }
+
+    if (!endpoint.path.startsWith("/") || /[\s?#]/.test(endpoint.path)) {
+      diagnostics.push({
+        code: "DSL6001",
+        severity: "error",
+        message: `endpoint '${endpoint.name}' path '${endpoint.path}' must start with '/' and contain no whitespace, '?' or '#'`,
+        file: info.path,
+        range: endpoint.range,
+      });
+    }
+    const placeholderResult = readPathPlaceholders(endpoint.path);
+    if (placeholderResult.error) {
+      diagnostics.push({
+        code: "DSL6001",
+        severity: "error",
+        message: `endpoint '${endpoint.name}': ${placeholderResult.error}`,
+        file: info.path,
+        range: endpoint.range,
+      });
+    }
+    const placeholderNames = new Set<string>();
+    for (const name of placeholderResult.names) {
+      if (placeholderNames.has(name)) {
+        diagnostics.push({
+          code: "DSL6001",
+          severity: "error",
+          message: `endpoint '${endpoint.name}' repeats path placeholder '{${name}}'; declare each placeholder once`,
+          file: info.path,
+          range: endpoint.range,
+        });
+      }
+      placeholderNames.add(name);
+    }
+
+    const pathNames = new Set<string>();
+    for (const parameter of endpoint.request.path) {
+      if (pathNames.has(parameter.name)) {
+        diagnostics.push({
+          code: "DSL6004",
+          severity: "error",
+          message: `endpoint '${endpoint.name}' declares path parameter '${parameter.name}' more than once`,
+          file: info.path,
+          range: parameter.range,
+        });
+      }
+      pathNames.add(parameter.name);
+      if (!isTransportScalar(parameter.type)) {
+        diagnostics.push({
+          code: "DSL6005",
+          severity: "error",
+          message: `path parameter '${parameter.name}' must use a URL-serializable scalar, enum, or scalar alias`,
+          file: info.path,
+          range: parameter.type.range ?? parameter.range,
+        });
+      }
+    }
+    for (const name of placeholderNames) {
+      if (!pathNames.has(name)) {
+        diagnostics.push({
+          code: "DSL6002",
+          severity: "error",
+          message: `path placeholder '{${name}}' in endpoint '${endpoint.name}' is missing from request.path`,
+          file: info.path,
+          range: endpoint.range,
+        });
+      }
+    }
+    for (const name of pathNames) {
+      if (!placeholderNames.has(name)) {
+        diagnostics.push({
+          code: "DSL6003",
+          severity: "error",
+          message: `request.path parameter '${name}' does not appear in endpoint '${endpoint.name}' path '${endpoint.path}'`,
+          file: info.path,
+          range: endpoint.request.path.find(parameter => parameter.name === name)?.range
+            ?? endpoint.request.range,
+        });
+      }
+    }
+
+    const queryNames = new Set<string>();
+    for (const parameter of endpoint.request.query) {
+      if (queryNames.has(parameter.name)) {
+        diagnostics.push({
+          code: "DSL6004",
+          severity: "error",
+          message: `endpoint '${endpoint.name}' declares query parameter '${parameter.name}' more than once`,
+          file: info.path,
+          range: parameter.range,
+        });
+      }
+      queryNames.add(parameter.name);
+      if (!isHeaderOrQueryType(parameter.type)) {
+        diagnostics.push({
+          code: "DSL6006",
+          severity: "error",
+          message: `query parameter '${parameter.name}' must use a URL-serializable scalar, enum, alias, or list of scalar values`,
+          file: info.path,
+          range: parameter.type.range ?? parameter.range,
+        });
+      }
+    }
+    validateHeaderSet(endpoint.request.headers, false, endpoint.name);
+
+    const responseNames = new Set<string>();
+    const responseKeys = new Set<string>();
+    for (const response of endpoint.responses) {
+      if (
+        !Number.isInteger(response.statusCode) ||
+        response.statusCode < 100 ||
+        response.statusCode > 599
+      ) {
+        diagnostics.push({
+          code: "DSL6009",
+          severity: "error",
+          message: `response '${response.name}' in endpoint '${endpoint.name}' has invalid HTTP status code ${response.statusCode}`,
+          file: info.path,
+          range: response.range,
+        });
+      }
+      const contentType = response.contentType;
+      if (contentType !== undefined && !mediaTypePattern.test(contentType.trim())) {
+        diagnostics.push({
+          code: "DSL6010",
+          severity: "error",
+          message: `response '${response.name}' has invalid content-type '${contentType}'`,
+          file: info.path,
+          range: response.range,
+        });
+      }
+      if ((contentType !== undefined) !== (response.body !== undefined)) {
+        diagnostics.push({
+          code: "DSL6011",
+          severity: "error",
+          message: `response '${response.name}' in endpoint '${endpoint.name}' must declare both content-type and body, or neither`,
+          file: info.path,
+          range: response.range,
+        });
+      }
+      if (responseNames.has(response.name)) {
+        diagnostics.push({
+          code: "DSL6013",
+          severity: "error",
+          message: `endpoint '${endpoint.name}' declares response '${response.name}' more than once`,
+          file: info.path,
+          range: response.range,
+        });
+      }
+      responseNames.add(response.name);
+      const responseKey = `${response.statusCode}|${(contentType ?? "").trim().toLowerCase()}`;
+      if (responseKeys.has(responseKey)) {
+        diagnostics.push({
+          code: "DSL6012",
+          severity: "error",
+          message: `endpoint '${endpoint.name}' has duplicate response key status ${response.statusCode}, content-type '${contentType ?? "<none>"}'`,
+          file: info.path,
+          range: response.range,
+        });
+      }
+      responseKeys.add(responseKey);
+      validateHeaderSet(response.headers, true, endpoint.name);
+    }
+  }
+
+  for (const api of info.ir.apis ?? []) {
+    if (api.endpointRefs.length === 0) {
+      diagnostics.push({
+        code: "DSL6016",
+        severity: "error",
+        message: `api '${api.name}' must list at least one endpoint`,
+        file: info.path,
+        range: api.range,
+      });
+    }
+    const seenTargets = new Set<string>();
+    const endpoints: EndpointInfo[] = [];
+    for (const reference of api.endpointRefs) {
+      const target = resolveEndpointReference(info, reference.name);
+      if (!target) {
+        diagnostics.push({
+          code: "DSL6014",
+          severity: "error",
+          message: `api '${api.name}' references unknown endpoint '${reference.name}'`,
+          file: info.path,
+          range: reference.range ?? api.range,
+        });
+        continue;
+      }
+      if (seenTargets.has(target.id)) {
+        diagnostics.push({
+          code: "DSL6015",
+          severity: "error",
+          message: `api '${api.name}' lists endpoint '${target.name}' more than once`,
+          file: info.path,
+          range: reference.range ?? api.range,
+        });
+        continue;
+      }
+      seenTargets.add(target.id);
+      endpoints.push(target);
+    }
+    const routes = new Map<string, EndpointInfo>();
+    for (const endpoint of endpoints) {
+      const declaration = endpoint.declaration;
+      const route = `${declaration.method} ${normalizedRouteShape(declaration.path)}`;
+      const existing = routes.get(route);
+      if (existing) {
+        diagnostics.push({
+          code: "DSL6017",
+          severity: "error",
+          message: `api '${api.name}' has conflicting route ${declaration.method} ${declaration.path} from endpoints '${existing.name}' and '${endpoint.name}'`,
+          file: info.path,
+          range: api.range,
+        });
+      } else {
+        routes.set(route, endpoint);
       }
     }
   }

@@ -47,6 +47,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --maxWorkers=1",
     "check:example": "tsx src/cli.ts check --config examples/order-flow/domain.config.json",
+    "check:api-example": "tsx src/cli.ts check --config examples/api-flow/domain.config.json",
     "fmt:example": "tsx src/cli.ts fmt --config examples/order-flow/domain.config.json",
     "check:format:example": "tsx src/cli.ts fmt --config examples/order-flow/domain.config.json --check",
     "generate:example": "tsx src/cli.ts gen --config examples/order-flow/domain.config.json --out examples/order-flow/generated --target typescript",

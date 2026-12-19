@@ -1,0 +1,16 @@
+type OrderId = uuid
+
+enum OrderStatus {
+  Draft
+  Placed
+}
+
+model Order {
+  id: OrderId
+  status: OrderStatus
+  note: optional<string>
+}
+
+error OrderNotFound {
+  orderId: OrderId
+}

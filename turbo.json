@@ -20,6 +20,9 @@
     "check:example": {
       "outputs": []
     },
+    "check:api-example": {
+      "outputs": []
+    },
     "fmt:example": {
       "cache": false
     },

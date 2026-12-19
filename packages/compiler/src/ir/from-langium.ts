@@ -1,27 +1,42 @@
 import { decodeDescription } from "../language/description.js";
 import type {
+  ApiDecl,
   DomainFile,
   EnumMember,
+  EndpointDecl,
   Field,
+  HeaderField,
   Import,
   ImportSpecifier,
   Operation,
   Parameter,
+  PathParameter,
+  QueryParameter,
+  RequestSpec,
+  ResponseSpec,
   TopLevelDeclaration,
   TypeRef,
   UnionVariant,
 } from "../language/generated/ast.js";
 import {
   symbolId,
+  type ApiIR,
   type DeclarationIR,
   type DomainModuleIR,
   type DomainProgramIR,
+  type EndpointIR,
+  type EndpointRequestIR,
+  type EndpointResponseIR,
   type EnumMemberIR,
   type FieldIR,
+  type HeaderFieldIR,
+  type HttpMethod,
   type ImportIR,
   type ImportSpecifierIR,
   type OperationIR,
   type ParameterIR,
+  type PathParameterIR,
+  type QueryParameterIR,
   type SourceRange,
   type TypeExpressionIR,
   type TypeReferenceContext,
@@ -152,7 +167,84 @@ function operationIR(operation: Operation): OperationIR {
   };
 }
 
-function declarationIR(declaration: TopLevelDeclaration, modulePath: string): DeclarationIR {
+type DomainDeclaration = Exclude<TopLevelDeclaration, EndpointDecl | ApiDecl>;
+
+function headerFieldIR(field: HeaderField): HeaderFieldIR {
+  return {
+    name: stripQuotes(field.name),
+    type: typeExpression(field.type, "apiHeader"),
+    required: !field.optional,
+    description: descriptionText(field.description),
+    range: rangeOf(field),
+  };
+}
+
+function pathParameterIR(parameter: PathParameter): PathParameterIR {
+  return {
+    name: parameter.name,
+    type: typeExpression(parameter.type, "apiPath"),
+    range: rangeOf(parameter),
+  };
+}
+
+function queryParameterIR(parameter: QueryParameter): QueryParameterIR {
+  return {
+    name: parameter.name,
+    type: typeExpression(parameter.type, "apiQuery"),
+    required: !parameter.optional,
+    range: rangeOf(parameter),
+  };
+}
+
+function requestIR(request: RequestSpec): EndpointRequestIR {
+  return {
+    path: request.pathBlock?.params.map(pathParameterIR) ?? [],
+    query: request.queryBlock?.params.map(queryParameterIR) ?? [],
+    headers: request.headersBlock?.headers.map(headerFieldIR) ?? [],
+    body: request.body ? typeExpression(request.body, "apiRequestBody") : undefined,
+    range: rangeOf(request),
+  };
+}
+
+function responseIR(response: ResponseSpec): EndpointResponseIR {
+  return {
+    name: response.name,
+    contentType: response.contentType ? stripQuotes(response.contentType) : undefined,
+    statusCode: Number(response.statusCode),
+    headers: response.headersBlock?.headers.map(headerFieldIR) ?? [],
+    body: response.body ? typeExpression(response.body, "apiResponseBody") : undefined,
+    description: descriptionText(response.description),
+    range: rangeOf(response),
+  };
+}
+
+function endpointIR(endpoint: EndpointDecl, modulePath: string): EndpointIR {
+  return {
+    id: symbolId(modulePath, endpoint.name),
+    name: endpoint.name,
+    description: descriptionText(endpoint.description),
+    method: endpoint.method as HttpMethod,
+    path: stripQuotes(endpoint.path),
+    request: requestIR(endpoint.request),
+    responses: endpoint.responses.map(responseIR),
+    range: rangeOf(endpoint),
+  };
+}
+
+function apiIR(api: ApiDecl, modulePath: string): ApiIR {
+  return {
+    id: symbolId(modulePath, api.name),
+    name: api.name,
+    description: descriptionText(api.description),
+    endpointRefs: api.endpoints.map(reference => ({
+      name: reference.$refText,
+      range: reference.$refNode?.range,
+    })),
+    range: rangeOf(api),
+  };
+}
+
+function declarationIR(declaration: DomainDeclaration, modulePath: string): DeclarationIR {
   const base = {
     id: symbolId(modulePath, declaration.name),
     name: declaration.name,
@@ -201,15 +293,27 @@ function declarationIR(declaration: TopLevelDeclaration, modulePath: string): De
 
 /** Convert one parsed `.domain` document into the neutral IR. */
 export function fromLangiumFile(source: LangiumDomainSource): DomainModuleIR {
+  const endpoints: EndpointDecl[] = [];
+  const apis: ApiDecl[] = [];
+  const domainDeclarations: DomainDeclaration[] = [];
+  for (const declaration of source.ast.declarations) {
+    if (declaration.$type === "EndpointDecl") {
+      endpoints.push(declaration);
+    } else if (declaration.$type === "ApiDecl") {
+      apis.push(declaration);
+    } else {
+      domainDeclarations.push(declaration);
+    }
+  }
   return {
     path: source.path,
     boundary: source.boundary,
     declaredName: source.ast.module?.name,
     description: descriptionText(source.ast.module?.description),
     imports: source.ast.imports.map(importDeclarations),
-    declarations: source.ast.declarations.map(declaration =>
-      declarationIR(declaration, source.path)
-    ),
+    declarations: domainDeclarations.map(declaration => declarationIR(declaration, source.path)),
+    endpoints: endpoints.map(endpoint => endpointIR(endpoint, source.path)),
+    apis: apis.map(api => apiIR(api, source.path)),
     range: rangeOf(source.ast),
     headerRange: rangeOf(source.ast.module),
   };

@@ -1,7 +1,7 @@
 import { DefaultScopeProvider, MapScope } from "langium";
 import type { AstNode, AstNodeDescription, ReferenceInfo, Scope } from "langium";
 import type { LangiumServices } from "langium/lsp";
-import type { DomainFile, TypeRef } from "./generated/ast.js";
+import type { ApiDecl, DomainFile, TypeRef } from "./generated/ast.js";
 import { getWorkspaceAnalysis } from "./workspace-analysis.js";
 import { projectPathForUri } from "./workspace-layout.js";
 
@@ -18,11 +18,14 @@ export class DomainScopeProvider extends DefaultScopeProvider {
 
   override getScope(context: ReferenceInfo): Scope {
     const container = context.container;
+    if (container.$type === "ApiDecl") {
+      return this.getEndpointScope(container as ApiDecl);
+    }
     if (container.$type !== "TypeRef") {
       return super.getScope(context);
     }
     const typeRef = container as TypeRef;
-    const module = this.findModuleForTypeRef(typeRef);
+    const module = this.findModuleForNode(typeRef);
     if (!module) {
       return super.getScope(context);
     }
@@ -59,7 +62,7 @@ export class DomainScopeProvider extends DefaultScopeProvider {
           binding.localName,
           binding.target.module.path
         );
-      } else {
+      } else if (binding.kind === "namespace") {
         for (const symbol of binding.target.symbols.values()) {
           add(
             snapshot.langiumDeclarationsById.get(symbol.declaration.id),
@@ -73,8 +76,58 @@ export class DomainScopeProvider extends DefaultScopeProvider {
     return new MapScope(descriptions);
   }
 
-  private findModuleForTypeRef(typeRef: TypeRef): string | undefined {
-    let current: any = typeRef;
+  private getEndpointScope(api: ApiDecl): Scope {
+    const module = this.findModuleForNode(api);
+    if (!module) {
+      return new MapScope([]);
+    }
+    const snapshot = getWorkspaceAnalysis(this.domainServices.shared);
+    if (!snapshot) {
+      return new MapScope([]);
+    }
+    const analysisModule = snapshot.analysis.modules.get(module);
+    const descriptions: AstNodeDescription[] = [];
+    if (!analysisModule) {
+      return new MapScope(descriptions);
+    }
+    const add = (id: string, name: string, symbolModulePath: string): void => {
+      const declaration = snapshot.langiumDeclarationsById.get(id);
+      if (!declaration) {
+        return;
+      }
+      descriptions.push(
+        this.descriptions.createDescription(
+          declaration,
+          name,
+          snapshot.documentsByProjectPath.get(symbolModulePath)
+        )
+      );
+    };
+    for (const endpoint of analysisModule.endpoints.values()) {
+      add(endpoint.id, endpoint.name, analysisModule.path);
+    }
+    for (const binding of analysisModule.bindings.values()) {
+      if (binding.kind === "endpoint") {
+        add(
+          binding.target.id,
+          binding.localName,
+          binding.target.module.path
+        );
+      } else if (binding.kind === "namespace") {
+        for (const endpoint of binding.target.endpoints.values()) {
+          add(
+            endpoint.id,
+            `${binding.localName}.${endpoint.name}`,
+            binding.target.path
+          );
+        }
+      }
+    }
+    return new MapScope(descriptions);
+  }
+
+  private findModuleForNode(node: { $container?: unknown }): string | undefined {
+    let current: any = node;
     while (current && current.$type !== "DomainFile") {
       current = current.$container;
     }

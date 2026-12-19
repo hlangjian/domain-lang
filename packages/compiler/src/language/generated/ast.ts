@@ -11,6 +11,7 @@ export const DomainTerminals = {
     DESCRIPTION: /@description/,
     BUILTIN: /(?:bool|string|bytes|int|long|decimal|uuid|date|time|datetime|instant|duration|void|list|map|optional)(?![_a-zA-Z0-9])/,
     ID: /[_a-zA-Z][\w_]*/,
+    INT: /[0-9]+/,
     STRING: /'[^'\r\n]*'|"[^"\r\n]*"/,
 };
 
@@ -25,23 +26,61 @@ export type DomainKeywordNames =
     | "<"
     | "="
     | ">"
+    | "?"
+    | "DELETE"
+    | "GET"
+    | "HEAD"
+    | "OPTIONS"
+    | "PATCH"
+    | "POST"
+    | "PUT"
+    | "api"
     | "as"
+    | "body"
+    | "content-type"
+    | "endpoint"
+    | "endpoints"
     | "enum"
     | "error"
     | "errors"
     | "event"
     | "from"
+    | "headers"
     | "import"
     | "model"
     | "module"
+    | "path"
     | "public"
+    | "query"
+    | "request"
+    | "responses"
     | "service"
+    | "status-code"
     | "type"
     | "union"
     | "{"
     | "}";
 
 export type DomainTokenNames = DomainTerminalNames | DomainKeywordNames;
+
+export interface ApiDecl extends langium.AstNode {
+    readonly $container: DomainFile;
+    readonly $type: 'ApiDecl';
+    description?: string;
+    endpoints: Array<langium.Reference<EndpointDecl>>;
+    name: string;
+}
+
+export const ApiDecl = {
+    $type: 'ApiDecl',
+    description: 'description',
+    endpoints: 'endpoints',
+    name: 'name'
+} as const;
+
+export function isApiDecl(item: unknown): item is ApiDecl {
+    return reflection.isInstance(item, ApiDecl.$type);
+}
 
 export interface DomainFile extends langium.AstNode {
     readonly $type: 'DomainFile';
@@ -59,6 +98,31 @@ export const DomainFile = {
 
 export function isDomainFile(item: unknown): item is DomainFile {
     return reflection.isInstance(item, DomainFile.$type);
+}
+
+export interface EndpointDecl extends langium.AstNode {
+    readonly $container: DomainFile;
+    readonly $type: 'EndpointDecl';
+    description?: string;
+    method: HttpMethod;
+    name: string;
+    path: string;
+    request: RequestSpec;
+    responses: Array<ResponseSpec>;
+}
+
+export const EndpointDecl = {
+    $type: 'EndpointDecl',
+    description: 'description',
+    method: 'method',
+    name: 'name',
+    path: 'path',
+    request: 'request',
+    responses: 'responses'
+} as const;
+
+export function isEndpointDecl(item: unknown): item is EndpointDecl {
+    return reflection.isInstance(item, EndpointDecl.$type);
 }
 
 export interface EnumDecl extends langium.AstNode {
@@ -154,6 +218,39 @@ export const Field = {
 
 export function isField(item: unknown): item is Field {
     return reflection.isInstance(item, Field.$type);
+}
+
+export interface HeaderField extends langium.AstNode {
+    readonly $container: RequestHeaders | ResponseHeaders;
+    readonly $type: 'HeaderField';
+    description?: string;
+    name: HeaderName;
+    optional: boolean;
+    type: TypeRef;
+}
+
+export const HeaderField = {
+    $type: 'HeaderField',
+    description: 'description',
+    name: 'name',
+    optional: 'optional',
+    type: 'type'
+} as const;
+
+export function isHeaderField(item: unknown): item is HeaderField {
+    return reflection.isInstance(item, HeaderField.$type);
+}
+
+export type HeaderName = string;
+
+export function isHeaderName(item: unknown): item is HeaderName {
+    return (typeof item === 'string' && (/'[^'\r\n]*'|"[^"\r\n]*"/.test(item) || /[_a-zA-Z][\w_]*/.test(item)));
+}
+
+export type HttpMethod = 'DELETE' | 'GET' | 'HEAD' | 'OPTIONS' | 'PATCH' | 'POST' | 'PUT';
+
+export function isHttpMethod(item: unknown): item is HttpMethod {
+    return item === 'GET' || item === 'POST' || item === 'PUT' || item === 'PATCH' || item === 'DELETE' || item === 'HEAD' || item === 'OPTIONS';
 }
 
 export interface Import extends langium.AstNode {
@@ -270,10 +367,152 @@ export function isParameter(item: unknown): item is Parameter {
     return reflection.isInstance(item, Parameter.$type);
 }
 
+export interface PathBlock extends langium.AstNode {
+    readonly $container: RequestSpec;
+    readonly $type: 'PathBlock';
+    params: Array<PathParameter>;
+}
+
+export const PathBlock = {
+    $type: 'PathBlock',
+    params: 'params'
+} as const;
+
+export function isPathBlock(item: unknown): item is PathBlock {
+    return reflection.isInstance(item, PathBlock.$type);
+}
+
+export interface PathParameter extends langium.AstNode {
+    readonly $container: PathBlock;
+    readonly $type: 'PathParameter';
+    name: string;
+    type: TypeRef;
+}
+
+export const PathParameter = {
+    $type: 'PathParameter',
+    name: 'name',
+    type: 'type'
+} as const;
+
+export function isPathParameter(item: unknown): item is PathParameter {
+    return reflection.isInstance(item, PathParameter.$type);
+}
+
 export type QualifiedName = string;
 
 export function isQualifiedName(item: unknown): item is QualifiedName {
     return typeof item === 'string';
+}
+
+export interface QueryBlock extends langium.AstNode {
+    readonly $container: RequestSpec;
+    readonly $type: 'QueryBlock';
+    params: Array<QueryParameter>;
+}
+
+export const QueryBlock = {
+    $type: 'QueryBlock',
+    params: 'params'
+} as const;
+
+export function isQueryBlock(item: unknown): item is QueryBlock {
+    return reflection.isInstance(item, QueryBlock.$type);
+}
+
+export interface QueryParameter extends langium.AstNode {
+    readonly $container: QueryBlock;
+    readonly $type: 'QueryParameter';
+    name: string;
+    optional: boolean;
+    type: TypeRef;
+}
+
+export const QueryParameter = {
+    $type: 'QueryParameter',
+    name: 'name',
+    optional: 'optional',
+    type: 'type'
+} as const;
+
+export function isQueryParameter(item: unknown): item is QueryParameter {
+    return reflection.isInstance(item, QueryParameter.$type);
+}
+
+export interface RequestHeaders extends langium.AstNode {
+    readonly $container: RequestSpec;
+    readonly $type: 'RequestHeaders';
+    headers: Array<HeaderField>;
+}
+
+export const RequestHeaders = {
+    $type: 'RequestHeaders',
+    headers: 'headers'
+} as const;
+
+export function isRequestHeaders(item: unknown): item is RequestHeaders {
+    return reflection.isInstance(item, RequestHeaders.$type);
+}
+
+export interface RequestSpec extends langium.AstNode {
+    readonly $container: EndpointDecl;
+    readonly $type: 'RequestSpec';
+    body?: TypeRef;
+    headersBlock?: RequestHeaders;
+    pathBlock?: PathBlock;
+    queryBlock?: QueryBlock;
+}
+
+export const RequestSpec = {
+    $type: 'RequestSpec',
+    body: 'body',
+    headersBlock: 'headersBlock',
+    pathBlock: 'pathBlock',
+    queryBlock: 'queryBlock'
+} as const;
+
+export function isRequestSpec(item: unknown): item is RequestSpec {
+    return reflection.isInstance(item, RequestSpec.$type);
+}
+
+export interface ResponseHeaders extends langium.AstNode {
+    readonly $container: ResponseSpec;
+    readonly $type: 'ResponseHeaders';
+    headers: Array<HeaderField>;
+}
+
+export const ResponseHeaders = {
+    $type: 'ResponseHeaders',
+    headers: 'headers'
+} as const;
+
+export function isResponseHeaders(item: unknown): item is ResponseHeaders {
+    return reflection.isInstance(item, ResponseHeaders.$type);
+}
+
+export interface ResponseSpec extends langium.AstNode {
+    readonly $container: EndpointDecl;
+    readonly $type: 'ResponseSpec';
+    body?: TypeRef;
+    contentType?: string;
+    description?: string;
+    headersBlock?: ResponseHeaders;
+    name: string;
+    statusCode: string;
+}
+
+export const ResponseSpec = {
+    $type: 'ResponseSpec',
+    body: 'body',
+    contentType: 'contentType',
+    description: 'description',
+    headersBlock: 'headersBlock',
+    name: 'name',
+    statusCode: 'statusCode'
+} as const;
+
+export function isResponseSpec(item: unknown): item is ResponseSpec {
+    return reflection.isInstance(item, ResponseSpec.$type);
 }
 
 export interface ServiceDecl extends langium.AstNode {
@@ -295,7 +534,7 @@ export function isServiceDecl(item: unknown): item is ServiceDecl {
     return reflection.isInstance(item, ServiceDecl.$type);
 }
 
-export type TopLevelDeclaration = ServiceDecl | TypeDecl;
+export type TopLevelDeclaration = ApiDecl | EndpointDecl | ServiceDecl | TypeDecl;
 
 export const TopLevelDeclaration = {
     $type: 'TopLevelDeclaration'
@@ -335,7 +574,7 @@ export function isTypeDecl(item: unknown): item is TypeDecl {
 }
 
 export interface TypeRef extends langium.AstNode {
-    readonly $container: Field | Operation | Parameter | TypeAliasDecl | TypeRef | UnionVariant;
+    readonly $container: Field | HeaderField | Operation | Parameter | PathParameter | QueryParameter | RequestSpec | ResponseSpec | TypeAliasDecl | TypeRef | UnionVariant;
     readonly $type: 'TypeRef';
     args: Array<TypeRef>;
     builtin?: string;
@@ -392,18 +631,29 @@ export function isUnionVariant(item: unknown): item is UnionVariant {
 }
 
 export type DomainAstType = {
+    ApiDecl: ApiDecl
     DomainFile: DomainFile
+    EndpointDecl: EndpointDecl
     EnumDecl: EnumDecl
     EnumMember: EnumMember
     ErrorDecl: ErrorDecl
     EventDecl: EventDecl
     Field: Field
+    HeaderField: HeaderField
     Import: Import
     ImportSpecifier: ImportSpecifier
     ModelDecl: ModelDecl
     ModuleHeader: ModuleHeader
     Operation: Operation
     Parameter: Parameter
+    PathBlock: PathBlock
+    PathParameter: PathParameter
+    QueryBlock: QueryBlock
+    QueryParameter: QueryParameter
+    RequestHeaders: RequestHeaders
+    RequestSpec: RequestSpec
+    ResponseHeaders: ResponseHeaders
+    ResponseSpec: ResponseSpec
     ServiceDecl: ServiceDecl
     TopLevelDeclaration: TopLevelDeclaration
     TypeAliasDecl: TypeAliasDecl
@@ -415,6 +665,25 @@ export type DomainAstType = {
 
 export class DomainAstReflection extends langium.AbstractAstReflection {
     override readonly types = {
+        ApiDecl: {
+            name: ApiDecl.$type,
+            properties: {
+                description: {
+                    name: ApiDecl.description,
+                    optional: true
+                },
+                endpoints: {
+                    name: ApiDecl.endpoints,
+                    defaultValue: [],
+                    referenceType: EndpointDecl.$type,
+                    optional: true
+                },
+                name: {
+                    name: ApiDecl.name
+                }
+            },
+            superTypes: [TopLevelDeclaration.$type]
+        },
         DomainFile: {
             name: DomainFile.$type,
             properties: {
@@ -434,6 +703,32 @@ export class DomainAstReflection extends langium.AbstractAstReflection {
                 }
             },
             superTypes: []
+        },
+        EndpointDecl: {
+            name: EndpointDecl.$type,
+            properties: {
+                description: {
+                    name: EndpointDecl.description,
+                    optional: true
+                },
+                method: {
+                    name: EndpointDecl.method
+                },
+                name: {
+                    name: EndpointDecl.name
+                },
+                path: {
+                    name: EndpointDecl.path
+                },
+                request: {
+                    name: EndpointDecl.request
+                },
+                responses: {
+                    name: EndpointDecl.responses,
+                    defaultValue: []
+                }
+            },
+            superTypes: [TopLevelDeclaration.$type]
         },
         EnumDecl: {
             name: EnumDecl.$type,
@@ -519,6 +814,27 @@ export class DomainAstReflection extends langium.AbstractAstReflection {
                 },
                 type: {
                     name: Field.type
+                }
+            },
+            superTypes: []
+        },
+        HeaderField: {
+            name: HeaderField.$type,
+            properties: {
+                description: {
+                    name: HeaderField.description,
+                    optional: true
+                },
+                name: {
+                    name: HeaderField.name
+                },
+                optional: {
+                    name: HeaderField.optional,
+                    defaultValue: false,
+                    optional: true
+                },
+                type: {
+                    name: HeaderField.type
                 }
             },
             superTypes: []
@@ -623,6 +939,129 @@ export class DomainAstReflection extends langium.AbstractAstReflection {
                 },
                 type: {
                     name: Parameter.type
+                }
+            },
+            superTypes: []
+        },
+        PathBlock: {
+            name: PathBlock.$type,
+            properties: {
+                params: {
+                    name: PathBlock.params,
+                    defaultValue: [],
+                    optional: true
+                }
+            },
+            superTypes: []
+        },
+        PathParameter: {
+            name: PathParameter.$type,
+            properties: {
+                name: {
+                    name: PathParameter.name
+                },
+                type: {
+                    name: PathParameter.type
+                }
+            },
+            superTypes: []
+        },
+        QueryBlock: {
+            name: QueryBlock.$type,
+            properties: {
+                params: {
+                    name: QueryBlock.params,
+                    defaultValue: [],
+                    optional: true
+                }
+            },
+            superTypes: []
+        },
+        QueryParameter: {
+            name: QueryParameter.$type,
+            properties: {
+                name: {
+                    name: QueryParameter.name
+                },
+                optional: {
+                    name: QueryParameter.optional,
+                    defaultValue: false,
+                    optional: true
+                },
+                type: {
+                    name: QueryParameter.type
+                }
+            },
+            superTypes: []
+        },
+        RequestHeaders: {
+            name: RequestHeaders.$type,
+            properties: {
+                headers: {
+                    name: RequestHeaders.headers,
+                    defaultValue: [],
+                    optional: true
+                }
+            },
+            superTypes: []
+        },
+        RequestSpec: {
+            name: RequestSpec.$type,
+            properties: {
+                body: {
+                    name: RequestSpec.body,
+                    optional: true
+                },
+                headersBlock: {
+                    name: RequestSpec.headersBlock,
+                    optional: true
+                },
+                pathBlock: {
+                    name: RequestSpec.pathBlock,
+                    optional: true
+                },
+                queryBlock: {
+                    name: RequestSpec.queryBlock,
+                    optional: true
+                }
+            },
+            superTypes: []
+        },
+        ResponseHeaders: {
+            name: ResponseHeaders.$type,
+            properties: {
+                headers: {
+                    name: ResponseHeaders.headers,
+                    defaultValue: [],
+                    optional: true
+                }
+            },
+            superTypes: []
+        },
+        ResponseSpec: {
+            name: ResponseSpec.$type,
+            properties: {
+                body: {
+                    name: ResponseSpec.body,
+                    optional: true
+                },
+                contentType: {
+                    name: ResponseSpec.contentType,
+                    optional: true
+                },
+                description: {
+                    name: ResponseSpec.description,
+                    optional: true
+                },
+                headersBlock: {
+                    name: ResponseSpec.headersBlock,
+                    optional: true
+                },
+                name: {
+                    name: ResponseSpec.name
+                },
+                statusCode: {
+                    name: ResponseSpec.statusCode
                 }
             },
             superTypes: []

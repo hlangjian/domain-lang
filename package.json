@@ -13,11 +13,12 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "check:example": "turbo run check:example --filter=domain-lang-cli",
+    "check:api-example": "turbo run check:api-example --filter=domain-lang-cli",
     "fmt:example": "turbo run fmt:example --filter=domain-lang-cli",
     "check:format:example": "turbo run check:format:example --filter=domain-lang-cli",
     "generate:example": "turbo run generate:example --filter=domain-lang-cli",
     "typecheck:example": "turbo run typecheck:example --filter=domain-lang-cli",
-    "check": "turbo run typecheck test check:example check:format:example",
+    "check": "turbo run typecheck test check:example check:format:example check:api-example",
     "release:pack": "node scripts/release-npm.mjs pack"
   },
   "devDependencies": {
