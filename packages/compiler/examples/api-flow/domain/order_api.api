@@ -1,0 +1,6 @@
+import { getOrder } from "./get_order.api"
+import { listOrders } from "./list_orders.api"
+
+api OrderApi {
+  endpoints { getOrder, listOrders }
+}

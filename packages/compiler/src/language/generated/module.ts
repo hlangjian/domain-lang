@@ -9,7 +9,7 @@ import { DomainGrammar } from './grammar.js';
 
 export const DomainLanguageMetaData = {
     languageId: 'domain',
-    fileExtensions: ['.domain'],
+    fileExtensions: ['.domain', '.api'],
     caseInsensitive: false,
     mode: 'development'
 } as const satisfies LanguageMetaData;

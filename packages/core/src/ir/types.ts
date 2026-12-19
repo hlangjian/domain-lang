@@ -206,6 +206,7 @@ export interface EndpointRequestIR {
   readonly path: PathParameterIR[];
   readonly query: QueryParameterIR[];
   readonly headers: HeaderFieldIR[];
+  readonly contentType?: string;
   readonly body?: TypeExpressionIR;
   readonly range?: SourceRange;
 }

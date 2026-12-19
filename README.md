@@ -65,9 +65,10 @@ Implemented and tested:
   `domain-lang-codegen` package provides `check`/`gen --schema model.ts`
   without depending on Langium.
 - Experimental HTTP API contracts: independent `endpoint` declarations and
-  cross-file `api` composition. This first experiment covers syntax, IR,
-  validation and Langium cross-references; it does not yet generate OpenAPI or
-  server code. See [docs/API-EXPERIMENT.md](docs/API-EXPERIMENT.md).
+  cross-file `api` composition (`.api` files or `.domain` files). This experiment
+  covers syntax, IR, validation and Langium cross-references; it does not yet
+  generate OpenAPI or server code. See
+  [docs/API-EXPERIMENT.md](docs/API-EXPERIMENT.md).
 - Example `packages/compiler/examples/order-flow` with two boundaries, generated TypeScript,
   hand-written consumer code, and compile-time negative tests.
 

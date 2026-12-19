@@ -36,7 +36,10 @@ function walkDomainFiles(directory: string): string[] {
     const fullPath = join(directory, entry.name);
     if (entry.isDirectory()) {
       result.push(...walkDomainFiles(fullPath));
-    } else if (entry.isFile() && entry.name.endsWith(".domain")) {
+    } else if (
+      entry.isFile() &&
+      (entry.name.endsWith(".domain") || entry.name.endsWith(".api"))
+    ) {
       result.push(fullPath);
     }
   }
@@ -98,7 +101,7 @@ function parserDiagnostics(document: any, file: string): SpikeDiagnostic[] {
 }
 
 /**
- * Load every .domain file from explicitly configured boundary directories,
+ * Load every .domain or .api file from explicitly configured boundary directories,
  * parse it through Langium, and return both parser diagnostics and semantic
  * analysis. The synthetic project path is `<boundary>/<path inside boundary>`;
  * it is the canonical module path used for imports and visibility.

@@ -91,7 +91,8 @@ RequestSpec:
         (pathBlock=PathBlock)?
         (queryBlock=QueryBlock)?
         (headersBlock=RequestHeaders)?
-        (body=TypeRef)?
+        ('content-type' contentType=STRING)?
+        ('body' body=TypeRef)?
     '}';
 
 PathBlock:

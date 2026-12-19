@@ -145,7 +145,7 @@ export function normalizeProjectPath(input: string): string {
 }
 
 export function defaultModuleName(filePath: string, boundary: string): string | undefined {
-  const withoutExtension = normalizeProjectPath(filePath).replace(/\.domain$/, "");
+  const withoutExtension = normalizeProjectPath(filePath).replace(/\.(?:domain|api)$/, "");
   const prefix = `${boundary}/`;
   if (!withoutExtension.startsWith(prefix)) {
     return undefined;
@@ -164,7 +164,7 @@ export function resolveImportPath(importer: string, specifier: string): string {
     clean = clean.slice(1, -1);
   }
   let result = posix.normalize(posix.join(posix.dirname(importer), clean));
-  if (!result.endsWith(".domain")) {
+  if (!result.endsWith(".domain") && !result.endsWith(".api")) {
     result += ".domain";
   }
   return result;
@@ -375,7 +375,7 @@ export function bindModuleImports(
       diagnostics.push({
         code: "DSL2001",
         severity: "error",
-        message: `import target '${importNode.from}' does not resolve to a loaded .domain file (${targetPath})`,
+        message: `import target '${importNode.from}' does not resolve to a loaded .domain or .api file (${targetPath})`,
         file: info.path,
         range: importNode.range,
       });
@@ -1000,6 +1000,30 @@ export function validateModule(state: ModuleAnalysisState): void {
       }
     }
     validateHeaderSet(endpoint.request.headers, false, endpoint.name);
+    const requestContentType = endpoint.request.contentType;
+    if (
+      requestContentType !== undefined &&
+      !mediaTypePattern.test(requestContentType.trim())
+    ) {
+      diagnostics.push({
+        code: "DSL6010",
+        severity: "error",
+        message: `request of endpoint '${endpoint.name}' has invalid content-type '${requestContentType}'`,
+        file: info.path,
+        range: endpoint.request.range ?? endpoint.range,
+      });
+    }
+    if (
+      (requestContentType !== undefined) !== (endpoint.request.body !== undefined)
+    ) {
+      diagnostics.push({
+        code: "DSL6011",
+        severity: "error",
+        message: `request of endpoint '${endpoint.name}' must declare both content-type and body, or neither`,
+        file: info.path,
+        range: endpoint.request.range ?? endpoint.range,
+      });
+    }
 
     const responseNames = new Set<string>();
     const responseKeys = new Set<string>();
@@ -1173,7 +1197,7 @@ export function computeVisibilityDiagnostics(
         diagnostics.push({
           code: "DSL4002",
           severity: "error",
-          message: `type '${target.module.boundary}.${target.module.path.replace(/\.domain$/, "")}.${target.name}' is not accessible from boundary '${module.boundary}': it is not reachable from any public event of boundary '${target.module.boundary}'`,
+          message: `type '${target.module.boundary}.${target.module.path.replace(/\.(?:domain|api)$/, "")}.${target.name}' is not accessible from boundary '${module.boundary}': it is not reachable from any public event of boundary '${target.module.boundary}'`,
           file: module.path,
           range: binding.range,
         });
@@ -1217,7 +1241,7 @@ export function computeVisibilityDiagnostics(
           diagnostics.push({
             code: "DSL4002",
             severity: "error",
-            message: `type '${target.module.boundary}.${target.module.path.replace(/\.domain$/, "")}.${target.name}' is not accessible from boundary '${module.boundary}': it is not reachable from any public event of boundary '${target.module.boundary}'`,
+            message: `type '${target.module.boundary}.${target.module.path.replace(/\.(?:domain|api)$/, "")}.${target.name}' is not accessible from boundary '${module.boundary}': it is not reachable from any public event of boundary '${target.module.boundary}'`,
             file: module.path,
             range: ref.range,
           });
@@ -1287,7 +1311,7 @@ export function publicNamesByBoundary(analysis: ProjectAnalysis): Record<string,
   for (const [boundary, symbols] of analysis.publicByBoundary) {
     result[boundary] = [...symbols]
       .filter(symbol => symbol.module.boundary === boundary)
-      .map(symbol => `${symbol.module.path.replace(/\.domain$/, "")}.${symbol.name}`)
+      .map(symbol => `${symbol.module.path.replace(/\.(?:domain|api)$/, "")}.${symbol.name}`)
       .sort();
   }
   return result;

@@ -201,6 +201,7 @@ function requestIR(request: RequestSpec): EndpointRequestIR {
     path: request.pathBlock?.params.map(pathParameterIR) ?? [],
     query: request.queryBlock?.params.map(queryParameterIR) ?? [],
     headers: request.headersBlock?.headers.map(headerFieldIR) ?? [],
+    contentType: request.contentType ? stripQuotes(request.contentType) : undefined,
     body: request.body ? typeExpression(request.body, "apiRequestBody") : undefined,
     range: rangeOf(request),
   };

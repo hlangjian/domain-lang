@@ -32,7 +32,8 @@ export function getWorkspaceRootUri(shared: LangiumSharedCoreServices): string {
 
 /**
  * Convert a document URI under the project root into a synthetic project path,
- * e.g. file:///root/sales/ordering.domain -> sales/ordering.domain.
+ * e.g. file:///root/sales/ordering.domain -> sales/ordering.domain, and
+ * file:///root/shop/get_order.api -> shop/get_order.api.
  */
 export function projectPathFromUri(
   uri: string,
@@ -42,7 +43,7 @@ export function projectPathFromUri(
     return undefined;
   }
   const path = decodeURIComponent(uri.slice(rootUri.length));
-  return path.endsWith(".domain") ? path : undefined;
+  return path.endsWith(".domain") || path.endsWith(".api") ? path : undefined;
 }
 
 function readBoundaryDirectories(rootUri: string): BoundaryDirectory[] | undefined {

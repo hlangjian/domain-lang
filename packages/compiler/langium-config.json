@@ -4,7 +4,7 @@
     {
       "id": "domain",
       "grammar": "src/language/domain.langium",
-      "fileExtensions": [".domain"]
+      "fileExtensions": [".domain", ".api"]
     }
   ],
   "out": "src/language/generated",

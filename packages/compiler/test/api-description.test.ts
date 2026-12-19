@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { resolve } from "node:path";
 import { EmptyFileSystem, URI } from "langium";
 import { parseHelper } from "langium/test";
 import type { ApiDecl, DomainFile } from "../src/language/generated/ast.js";
 import { createDomainServices } from "../src/language/domain-module.js";
 import { analyzeProject } from "../src/language/project-analysis.js";
 import { resolveEndpointReference } from "../src/ir/analyze.js";
+import { loadProject } from "../src/project/load-project.js";
 
 async function parse(path: string, text: string): Promise<DomainFile> {
   const services = createDomainServices(EmptyFileSystem).domain;
@@ -75,10 +77,11 @@ endpoint getOrder {
 
 describe("experimental endpoint/API declarations", () => {
   it("parses, converts, and analyzes an endpoint with request/response structure", async () => {
-    const ast = await parse("sales/get-order.domain", validEndpoint);
-    const module = analyzeProject([source("sales/get-order.domain", ast)]).modules.get(
-      "sales/get-order.domain"
+    const ast = await parse("sales/get-order.api", validEndpoint);
+    const module = analyzeProject([source("sales/get-order.api", ast)]).modules.get(
+      "sales/get-order.api"
     )!;
+    expect(module.name).toBe("get-order");
     expect(module.endpoints.size).toBe(1);
     expect(module.endpoints.get("getOrder")).toBeDefined();
 
@@ -99,12 +102,12 @@ describe("experimental endpoint/API declarations", () => {
     expect(endpoint?.responses[2].contentType).toBeUndefined();
     expect(endpoint?.responses[2].body).toBeUndefined();
 
-    expect(analyzeProject([source("sales/get-order.domain", ast)]).diagnostics).toEqual([]);
+    expect(analyzeProject([source("sales/get-order.api", ast)]).diagnostics).toEqual([]);
   });
 
   it("requires path placeholders and request.path declarations to match", async () => {
     const ast = await parse(
-      "sales/bad-path.domain",
+      "sales/bad-path.api",
       `
 type OrderId = uuid
 type TenantId = uuid
@@ -123,7 +126,7 @@ endpoint broken {
 }
 `
     );
-    const diagnostics = analyzeProject([source("sales/bad-path.domain", ast)]).diagnostics;
+    const diagnostics = analyzeProject([source("sales/bad-path.api", ast)]).diagnostics;
     expect(diagnostics.map(diagnostic => diagnostic.code)).toEqual(
       expect.arrayContaining(["DSL6002", "DSL6003"])
     );
@@ -139,7 +142,7 @@ endpoint broken {
 
   it("rejects non-scalar path parameter types and reserved response headers", async () => {
     const ast = await parse(
-      "sales/bad-types.domain",
+      "sales/bad-types.api",
       `
 model Order {
   id: uuid
@@ -161,7 +164,7 @@ endpoint bad {
 }
 `
     );
-    const diagnostics = analyzeProject([source("sales/bad-types.domain", ast)]).diagnostics;
+    const diagnostics = analyzeProject([source("sales/bad-types.api", ast)]).diagnostics;
     expect(diagnostics.map(diagnostic => diagnostic.code)).toEqual(
       expect.arrayContaining(["DSL6005", "DSL6008"])
     );
@@ -169,7 +172,7 @@ endpoint bad {
 
   it("diagnoses invalid response status, content-type/body pairing, and duplicate keys", async () => {
     const ast = await parse(
-      "sales/bad-responses.domain",
+      "sales/bad-responses.api",
       `
 model Order { id: uuid }
 
@@ -200,7 +203,7 @@ endpoint bad {
 }
 `
     );
-    const diagnostics = analyzeProject([source("sales/bad-responses.domain", ast)]).diagnostics;
+    const diagnostics = analyzeProject([source("sales/bad-responses.api", ast)]).diagnostics;
     expect(diagnostics.map(diagnostic => diagnostic.code)).toEqual(
       expect.arrayContaining(["DSL6009", "DSL6011", "DSL6012"])
     );
@@ -214,7 +217,7 @@ model Order { id: OrderId }
 `
     );
     const getOrder = await parse(
-      "sales/get-order.domain",
+      "sales/get-order.api",
       `import { Order, OrderId } from "./models"
 endpoint getOrder {
   GET "/orders/{orderId}"
@@ -224,7 +227,7 @@ endpoint getOrder {
 `
     );
     const listOrders = await parse(
-      "sales/list-orders.domain",
+      "sales/list-orders.api",
       `import { Order } from "./models"
 endpoint listOrders {
   GET "/orders"
@@ -234,9 +237,9 @@ endpoint listOrders {
 `
     );
     const orderApi = await parse(
-      "sales/order-api.domain",
-      `import { getOrder } from "./get-order"
-import { listOrders } from "./list-orders"
+      "sales/order-api.api",
+      `import { getOrder } from "./get-order.api"
+import { listOrders } from "./list-orders.api"
 api OrderApi {
   endpoints { getOrder, listOrders }
 }
@@ -244,13 +247,13 @@ api OrderApi {
     );
     const sources = [
       source("sales/models.domain", models),
-      source("sales/get-order.domain", getOrder),
-      source("sales/list-orders.domain", listOrders),
-      source("sales/order-api.domain", orderApi),
+      source("sales/get-order.api", getOrder),
+      source("sales/list-orders.api", listOrders),
+      source("sales/order-api.api", orderApi),
     ];
     const analysis = analyzeProject(sources);
     expect(analysis.diagnostics).toEqual([]);
-    const apiModule = analysis.modules.get("sales/order-api.domain")!;
+    const apiModule = analysis.modules.get("sales/order-api.api")!;
     expect(apiModule.ir.apis?.[0].endpointRefs.map(reference => reference.name)).toEqual([
       "getOrder",
       "listOrders",
@@ -258,13 +261,13 @@ api OrderApi {
     expect(apiModule.endpoints.size).toBe(0);
     expect(resolveEndpointReference(apiModule, "getOrder")?.declaration.name).toBe("getOrder");
     expect(resolveEndpointReference(apiModule, "listOrders")?.module.path).toBe(
-      "sales/list-orders.domain"
+      "sales/list-orders.api"
     );
   });
 
   it("detects unresolved, repeated, and conflicting endpoint references in an api", async () => {
     const ast = await parse(
-      "sales/conflict.domain",
+      "sales/conflict.api",
       `
 type OrderId = uuid
 
@@ -285,17 +288,85 @@ api ShopApi {
 }
 `
     );
-    const diagnostics = analyzeProject([source("sales/conflict.domain", ast)]).diagnostics;
+    const diagnostics = analyzeProject([source("sales/conflict.api", ast)]).diagnostics;
     expect(diagnostics.map(diagnostic => diagnostic.code)).toEqual(
       expect.arrayContaining(["DSL6014", "DSL6015", "DSL6017"])
     );
+  });
+
+  it("accepts request content-type with a body and rejects a mismatched pair", async () => {
+    const valid = await parse(
+      "sales/create-order.api",
+      `
+model CreateOrder { note: string }
+model Order { id: uuid }
+
+endpoint createOrder {
+  POST "/orders"
+  request {
+    content-type "application/json"
+    body CreateOrder
+  }
+  responses {
+    Created {
+      content-type "application/json"
+      status-code 201
+      body Order
+    }
+  }
+}
+`
+    );
+    const validModule = analyzeProject([source("sales/create-order.api", valid)]).modules.get(
+      "sales/create-order.api"
+    )!;
+    expect(validModule.ir.endpoints?.[0].request.contentType).toBe("application/json");
+    expect(validModule.ir.endpoints?.[0].request.body?.name).toBe("CreateOrder");
+    expect(analyzeProject([source("sales/create-order.api", valid)]).diagnostics).toEqual([]);
+
+    const invalid = await parse(
+      "sales/bad-request.api",
+      `
+model CreateOrder { note: string }
+
+endpoint createOrder {
+  POST "/orders"
+  request { body CreateOrder }
+  responses {
+    Accepted { status-code 202 }
+  }
+}
+`
+    );
+    expect(
+      analyzeProject([source("sales/bad-request.api", invalid)]).diagnostics
+        .filter(diagnostic => diagnostic.code === "DSL6011")
+        .some(diagnostic => diagnostic.message.startsWith("request of endpoint"))
+    ).toBe(true);
+  });
+
+  it("loads .api endpoint files through the project loader", async () => {
+    const loaded = await loadProject(resolve("examples/api-flow/domain.config.json"));
+    expect(loaded.diagnostics).toEqual([]);
+    expect(loaded.files.map(file => file.projectPath)).toEqual([
+      "shop/get_order.api",
+      "shop/list_orders.api",
+      "shop/models.domain",
+      "shop/order_api.api",
+    ]);
+    const apiModule = loaded.analysis.modules.get("shop/order_api.api")!;
+    expect(apiModule.ir.apis?.[0].endpointRefs.map(reference => reference.name)).toEqual([
+      "getOrder",
+      "listOrders",
+    ]);
+    expect(apiModule.endpoints.size).toBe(0);
   });
 
   it("resolves endpoint references through the Langium workspace scope", async () => {
     const { shared } = createDomainServices(EmptyFileSystem);
     const documents = shared.workspace.LangiumDocuments;
     documents.createDocument(
-      URI.parse("file:///workspace/sales/get-order.domain"),
+      URI.parse("file:///workspace/sales/get-order.api"),
       `endpoint getOrder {
   GET "/orders"
   request {}
@@ -304,8 +375,8 @@ api ShopApi {
 `
     );
     const apiDocument = documents.createDocument(
-      URI.parse("file:///workspace/sales/order-api.domain"),
-      `import { getOrder } from "./get-order"
+      URI.parse("file:///workspace/sales/order-api.api"),
+      `import { getOrder } from "./get-order.api"
 api OrderApi {
   endpoints { getOrder }
 }

@@ -1,7 +1,8 @@
 # Endpoint / API 描述实验
 
-2026-12-19 的第一版实验：在 `.domain` 语言里加入独立的 `endpoint` 和
+2026-12-19 的实验：在 `.domain` 语言里加入独立的 `endpoint` 和
 `api` 顶层声明，复用已有类型系统和 Boundary 语义。`Service` 保持协议中立。
+endpoint/api 可以写在 `.api` 文件里，也可以和模型写在同一个 `.domain` 文件。
 
 ## 语法
 
@@ -26,6 +27,9 @@ endpoint getOrder {
       "Accept-Language"?: string
       "X-Request-Id": string
     }
+
+    content-type "application/json"
+    body SomeRequestType
   }
 
   responses {
@@ -61,6 +65,7 @@ request:
   path         name: Type
   query        name?: Type
   headers      HeaderName?: Type
+  content-type?   STRING
   body?        Type
 responses:
   name
@@ -71,18 +76,18 @@ responses:
 ```
 
 Header 名称可以用裸 ID，也可以用带引号的字符串（含 `-` 等字符时）。
-`optional` 用 `?` 标记，而不是 `optional<T>`。一个 response 不能同时
-只有 content-type 而没有 body；反之亦然。没有 body 的 response 也不应声明
-content-type。
+`optional` 用 `?` 标记，而不是 `optional<T>`。request/response 都必须
+同时声明 content-type 和 body，或两者都不声明。没有 body 的 response
+也不应声明 content-type。
 
 ### Api 组合
 
-endpoint 可以写在不同的 `.domain` 文件里，再由 `api` 通过普通 import 组合：
+endpoint 可以写在不同的 `.api` 文件里，再由 `api` 通过普通 import 组合：
 
 ```text
-// file order_api.domain
-import { getOrder } from "./get_order"
-import { listOrders } from "./list_orders"
+// file order_api.api
+import { getOrder } from "./get_order.api"
+import { listOrders } from "./list_orders.api"
 
 api OrderApi {
   endpoints { getOrder, listOrders }
@@ -90,7 +95,8 @@ api OrderApi {
 ```
 
 `api` 只持有 endpoint 引用，不重新声明 method/path。一个 endpoint 可以被
-多个 api 引用；同一个 api 内重复引用会被拒绝。
+多个 api 引用；同一个 api 内重复引用会被拒绝。扩展名省略的 import 仍默认查找
+`.domain`（兼容已有模型）；引用 `.api` 文件时显式写 `.api`。
 
 ## Path 与 request.path 的对应关系
 
@@ -123,8 +129,8 @@ enum / scalar alias。model、union、error、list、map、optional、stream、v
 | `DSL6007` | 请求/响应 header 名大小写不敏感地重复 |
 | `DSL6008` | 非法/保留 header 名，或 header 类型不允许 |
 | `DSL6009` | 非法 HTTP status code |
-| `DSL6010` | 非法 MIME content-type |
-| `DSL6011` | content-type 与 body 是否有值不匹配 |
+| `DSL6010` | 非法 MIME content-type（request 或 response） |
+| `DSL6011` | content-type 与 body 是否有值不匹配（request 或 response） |
 | `DSL6012` | 同一 status + content-type 组合重复 |
 | `DSL6013` | response 名重复 |
 | `DSL6014` | api 引用了未知 endpoint |
@@ -159,7 +165,7 @@ interface DomainModuleIR {
 ## 示例和测试
 
 - `packages/compiler/examples/api-flow/`：models + endpoint 多文件 + api 组合
-- `packages/compiler/test/api-description.test.ts`：7 个测试
+- `packages/compiler/test/api-description.test.ts`：9 个测试
   - endpoint 解析/IR 转换
   - path 占位符与 request.path 双向校验
   - path 参数类型与保留 header
@@ -167,6 +173,8 @@ interface DomainModuleIR {
   - 跨文件 import + api 组合 endpoint
   - unresolved / duplicate / route conflict
   - Langium workspace cross-reference 解析（api -> endpoint）
+  - request content-type 与 body 配对
+  - 通过项目加载器加载 `.api` 文件
 
 运行：
 
@@ -180,8 +188,9 @@ pnpm --dir packages/compiler exec tsx src/cli.ts check --config examples/api-flo
 
 - 没有 API code generator / OpenAPI 导出，只完成语法、AST→IR、语义校验、
   cross-reference 和示例。
-- 只在 `.domain` 文件内有效，没有新增 `.api` 扩展名或独立语言文件类型。
-- 没有 `stream<T>`、request content-type、认证、base path、tag 等。
+- `.api` 和 `.domain` 共享同一语言/parser/LSP language id（`domain`），
+  不是独立语言服务；Tree-sitter/Zed 目前只注册 `.domain` 扩展名。
+- 没有 `stream<T>`、认证、base path、tag 等。
 - response 只支持精确状态码，不支持 range/default；同一 status+content-type
   只能有一个分支。
 - 请求 body 暂按 JSON 语义处理；`Content-Type` 等传输控制 header 不允许在

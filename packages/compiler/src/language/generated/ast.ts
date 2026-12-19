@@ -458,6 +458,7 @@ export interface RequestSpec extends langium.AstNode {
     readonly $container: EndpointDecl;
     readonly $type: 'RequestSpec';
     body?: TypeRef;
+    contentType?: string;
     headersBlock?: RequestHeaders;
     pathBlock?: PathBlock;
     queryBlock?: QueryBlock;
@@ -466,6 +467,7 @@ export interface RequestSpec extends langium.AstNode {
 export const RequestSpec = {
     $type: 'RequestSpec',
     body: 'body',
+    contentType: 'contentType',
     headersBlock: 'headersBlock',
     pathBlock: 'pathBlock',
     queryBlock: 'queryBlock'
@@ -1010,6 +1012,10 @@ export class DomainAstReflection extends langium.AbstractAstReflection {
             properties: {
                 body: {
                     name: RequestSpec.body,
+                    optional: true
+                },
+                contentType: {
+                    name: RequestSpec.contentType,
                     optional: true
                 },
                 headersBlock: {
