@@ -5,6 +5,7 @@
   "license": "MIT",
   "type": "module",
   "description": "TypeScript code-first builder for domain-lang models",
+  "files": ["dist"],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

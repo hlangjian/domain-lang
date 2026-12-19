@@ -5,6 +5,7 @@
   "license": "MIT",
   "type": "module",
   "description": "Langium-free code-first CLI and API for domain-lang",
+  "files": ["dist"],
   "bin": {
     "domain-lang-codegen": "./dist/cli.js"
   },

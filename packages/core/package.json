@@ -5,6 +5,7 @@
   "license": "MIT",
   "type": "module",
   "description": "Langium-neutral Domain IR, analyzer and TypeScript generator for domain-lang",
+  "files": ["dist"],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
