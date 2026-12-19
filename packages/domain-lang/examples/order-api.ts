@@ -10,7 +10,7 @@ import {
   optional,
   scalar,
   typeAlias,
-} from "domain-lang-codegen";
+} from "domain-lang";
 
 const OrderId = typeAlias("OrderId", scalar("uuid"));
 const OrderStatus = enumeration("OrderStatus", ["Draft", "Placed"]);

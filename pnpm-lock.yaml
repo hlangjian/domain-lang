@@ -12,7 +12,7 @@ importers:
         specifier: ^2.11.17
         version: 2.11.17
 
-  packages/codegen:
+  packages/domain-lang:
     devDependencies:
       '@scalar/openapi-parser':
         specifier: 0.29.38

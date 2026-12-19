@@ -2,12 +2,16 @@
 
 ## 当前状态
 
-只有一个可发布包：**`domain-lang-codegen`**（位于 `packages/codegen`）。
+只有一个可发布包：**`domain-lang`**（位于 `packages/domain-lang`）。
 builders、分析器、TypeScript/OpenAPI 生成器和 CLI 都在这个包里；它没有
 运行时依赖。尚未发布到 npm，npm 账号的 2FA 恢复仍在等待用户处理。
 
+注意：npm registry 里仍保留 `domain-lang@0.0.5` 于 2026-01-18 撤回留下的
+unpublished 记录（`npm view domain-lang` 返回 E404 Unpublished）。首次发布前
+请登录后确认该名称可重新发布；若不可用，使用 scoped 名称作为 fallback。
+
 - 当前版本：`0.1.0`
-- `bin`：`domain-lang-codegen`
+- `bin`：`domain-lang`
 - `exports`：根入口导出 builder、core API、TS/OpenAPI generators
 - `files`：只打包 `dist`；npm 自动附带 README/LICENSE
 - 要求 Node.js >= 22.18
@@ -47,12 +51,12 @@ node scripts/release-npm.mjs publish
 本地发布不带 provenance；npm 可能要求一次 2FA 确认。
 
 ```powershell
-npm view domain-lang-codegen@0.1.0 version
+npm view domain-lang@0.1.0 version
 ```
 
 ## 配置 Trusted Publisher
 
-在 npmjs.com 打开 `domain-lang-codegen` → Settings → Trusted publishing → GitHub Actions：
+在 npmjs.com 打开 `domain-lang` → Settings → Trusted publishing → GitHub Actions：
 
 - Organization or user: `hlangjian`
 - Repository: `domain-lang`
@@ -63,7 +67,7 @@ npm view domain-lang-codegen@0.1.0 version
 也可以尝试 CLI：
 
 ```powershell
-npm trust github domain-lang-codegen --file publish.yml --repo hlangjian/domain-lang
+npm trust github domain-lang --file publish.yml --repo hlangjian/domain-lang
 ```
 
 **注意：** Trusted Publisher 配置需要 2 天内完成一次成功发布验证。首次发布

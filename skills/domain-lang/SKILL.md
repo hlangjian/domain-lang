@@ -9,12 +9,12 @@ Work from the repository root.
 
 ## Repository map
 
-- `packages/codegen/` — the single package `domain-lang-codegen`.
+- `packages/domain-lang/` — the single package `domain-lang`.
   - `src/schema/` — TypeScript builders (`model`, `enumeration`, `union`,
     `typeAlias`, `service`, `endpoint`, `api`, ...) and `Infer`
   - `src/core/` — Domain IR, analyzer, incremental analyzer, TypeScript
     generator, OpenAPI 3.2 generator
-  - `src/cli.ts` — `domain-lang-codegen` CLI
+  - `src/cli.ts` — `domain-lang` CLI
   - `test/` — all tests; `examples/` — TS examples and generated OpenAPI
 - `docs/` — code-first and OpenAPI notes and publishing.
 - `scripts/` — npm release checks.
@@ -41,13 +41,13 @@ pnpm generate:api-openapi
 Direct CLI (after build):
 
 ```powershell
-node packages/codegen/dist/cli.js check --schema packages/codegen/examples/order-flow.ts
-node packages/codegen/dist/cli.js gen --schema packages/codegen/examples/order-flow.ts --out generated --target typescript
-node packages/codegen/dist/cli.js openapi --schema packages/codegen/examples/order-api.ts --out generated-openapi --api-version 0.1.0
+node packages/domain-lang/dist/cli.js check --schema packages/domain-lang/examples/order-flow.ts
+node packages/domain-lang/dist/cli.js gen --schema packages/domain-lang/examples/order-flow.ts --out generated --target typescript
+node packages/domain-lang/dist/cli.js openapi --schema packages/domain-lang/examples/order-api.ts --out generated-openapi --api-version 0.1.0
 ```
 
 Turbo `typecheck` depends on `build` so examples can self-import the package
-name `domain-lang-codegen` and resolve `dist` types. `test` depends on
+name `domain-lang` and resolve `dist` types. `test` depends on
 `typecheck`.
 
 ## Builder/API invariants
@@ -70,7 +70,7 @@ name `domain-lang-codegen` and resolve `dist` types. `test` depends on
 
 ## Edit and verification workflow
 
-1. Edit `packages/codegen/src` and tests under `packages/codegen/test/`.
+1. Edit `packages/domain-lang/src` and tests under `packages/domain-lang/test/`.
 2. If examples or the OpenAPI generator change, run `pnpm generate:api-openapi`.
 3. Run `pnpm build` and `pnpm check`.
 4. Keep `README.md`, `docs/CODE-FIRST.md`, `docs/OPENAPI-3.2-EXPERIMENT.md`
@@ -86,7 +86,7 @@ name `domain-lang-codegen` and resolve `dist` types. `test` depends on
 
 ## Releases
 
-Only `domain-lang-codegen` is published; it shares one version and has no runtime
+Only `domain-lang` is published; it shares one version and has no runtime
 dependencies. `node scripts/release-npm.mjs pack` validates the tarball without
 publishing; `publish` is reserved for the release workflow. Read
 `docs/NPM-PUBLISHING.md`. Do not publish or change npm auth without explicit

@@ -1,17 +1,17 @@
 # OpenAPI 3.2 generation
 
 `generateOpenApi32(analysis, { apiVersion? })` in
-`packages/codegen/src/core/api/openapi32.ts` turns the TS builder's `api` declarations
+`packages/domain-lang/src/core/api/openapi32.ts` turns the TS builder's `api` declarations
 into OpenAPI 3.2 documents. The CLI exposes it as:
 
 ```powershell
-node packages/codegen/dist/cli.js openapi `
-  --schema packages/codegen/examples/order-api.ts `
+node packages/domain-lang/dist/cli.js openapi `
+  --schema packages/domain-lang/examples/order-api.ts `
   --out generated-openapi --api-version 0.1.0
 ```
 
-The checked-in [OrderApi.openapi.json](../packages/codegen/examples/openapi/OrderApi.openapi.json)
-is generated from [order-api.ts](../packages/codegen/examples/order-api.ts) with
+The checked-in [OrderApi.openapi.json](../packages/domain-lang/examples/openapi/OrderApi.openapi.json)
+is generated from [order-api.ts](../packages/domain-lang/examples/order-api.ts) with
 `pnpm generate:api-openapi`. Tests validate generated documents with
 `@scalar/openapi-parser@0.29.38` (`valid: true`, version `3.2`).
 
@@ -86,7 +86,7 @@ document for:
 
 ```powershell
 pnpm build
-pnpm --filter domain-lang-codegen exec vitest run test/openapi32.test.ts
+pnpm --filter domain-lang exec vitest run test/openapi32.test.ts
 pnpm generate:api-openapi
 ```
 

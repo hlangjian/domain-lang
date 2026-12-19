@@ -9,7 +9,7 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "check": "turbo run typecheck test",
-    "generate:api-openapi": "pnpm --filter domain-lang-codegen build && node packages/codegen/dist/cli.js openapi --schema packages/codegen/examples/order-api.ts --out packages/codegen/examples/openapi --api-version 0.1.0",
+    "generate:api-openapi": "pnpm --filter domain-lang build && node packages/domain-lang/dist/cli.js openapi --schema packages/domain-lang/examples/order-api.ts --out packages/domain-lang/examples/openapi --api-version 0.1.0",
     "release:pack": "node scripts/release-npm.mjs pack"
   },
   "devDependencies": {

@@ -26,10 +26,10 @@ const defaultIO: CliIO = {
 function usage(): string {
   return [
     "Usage:",
-    "  domain-lang-codegen check --schema model.ts [--json]",
-    "  domain-lang-codegen gen --schema model.ts --out generated [--target typescript] [--json]",
-    "  domain-lang-codegen gen --schema model.ts --out generated --generator my-generator.ts [--json]",
-    "  domain-lang-codegen openapi --schema model.ts --out openapi [--api-version 0.1.0] [--json]",
+    "  domain-lang check --schema model.ts [--json]",
+    "  domain-lang gen --schema model.ts --out generated [--target typescript] [--json]",
+    "  domain-lang gen --schema model.ts --out generated --generator my-generator.ts [--json]",
+    "  domain-lang openapi --schema model.ts --out openapi [--api-version 0.1.0] [--json]",
   ].join("\n");
 }
 

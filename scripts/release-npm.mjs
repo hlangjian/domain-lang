@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 // Publish order is dependency order. pnpm pack rewrites workspace:* specs to
 // exact versions, then npm publish handles OIDC/provenance per tarball.
 const releaseOrder = [
-  { directory: "packages/codegen", npmName: "domain-lang-codegen" },
+  { directory: "packages/domain-lang", npmName: "domain-lang" },
 ];
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");

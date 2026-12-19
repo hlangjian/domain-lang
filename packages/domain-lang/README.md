@@ -1,4 +1,4 @@
-# domain-lang-codegen
+# domain-lang
 
 TypeScript code-first CLI and API for
 [domain-lang](https://github.com/hlangjian/domain-lang).
@@ -10,9 +10,9 @@ separate core/schema packages and no runtime dependencies.
 ## CLI
 
 ```powershell
-domain-lang-codegen check --schema model.ts
-domain-lang-codegen gen --schema model.ts --out generated --target typescript
-domain-lang-codegen openapi --schema model.ts --out generated-openapi --api-version 0.1.0
+domain-lang check --schema model.ts
+domain-lang gen --schema model.ts --out generated --target typescript
+domain-lang openapi --schema model.ts --out generated-openapi --api-version 0.1.0
 ```
 
 The schema module default-exports a `DomainProgramIR` from `defineProgram`.
@@ -35,7 +35,7 @@ import {
   model,
   scalar,
   type Infer,
-} from "domain-lang-codegen";
+} from "domain-lang";
 ```
 
 ## License

@@ -1,5 +1,5 @@
 {
-  "name": "domain-lang-codegen",
+  "name": "domain-lang",
   "version": "0.1.0",
   "license": "MIT",
   "type": "module",
@@ -11,7 +11,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/hlangjian/domain-lang.git",
-    "directory": "packages/codegen"
+    "directory": "packages/domain-lang"
   },
   "homepage": "https://github.com/hlangjian/domain-lang#readme",
   "bugs": {
@@ -21,7 +21,7 @@
     "access": "public"
   },
   "bin": {
-    "domain-lang-codegen": "./dist/cli.js"
+    "domain-lang": "./dist/cli.js"
   },
   "exports": {
     ".": {
