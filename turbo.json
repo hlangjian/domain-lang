@@ -5,10 +5,6 @@
       "dependsOn": ["^build"],
       "outputs": ["dist/**"]
     },
-    "langium:generate": {
-      "cache": false,
-      "outputs": ["src/language/generated/**"]
-    },
     "typecheck": {
       "dependsOn": ["^build"],
       "outputs": []
@@ -16,34 +12,6 @@
     "test": {
       "dependsOn": ["typecheck", "^build"],
       "outputs": []
-    },
-    "check:example": {
-      "outputs": []
-    },
-    "check:api-example": {
-      "outputs": []
-    },
-    "fmt:example": {
-      "cache": false
-    },
-    "check:format:example": {
-      "outputs": []
-    },
-    "generate:example": {
-      "cache": false,
-      "outputs": ["examples/order-flow/generated/**"]
-    },
-    "generate:api-openapi": {
-      "cache": false,
-      "outputs": ["examples/api-flow/openapi/**"]
-    },
-    "typecheck:example": {
-      "dependsOn": ["generate:example"],
-      "outputs": []
-    },
-    "generate": {
-      "cache": false,
-      "outputs": ["src/parser.c", "src/grammar.json", "src/node-types.json"]
     }
   }
 }

@@ -6,7 +6,7 @@
   "engines": {
     "node": ">=22.18.0"
   },
-  "description": "Langium-free code-first CLI and API for domain-lang",
+  "description": "TypeScript code-first CLI and API for domain-lang",
   "files": ["dist"],
   "repository": {
     "type": "git",
@@ -39,6 +39,7 @@
     "domain-lang-schema": "workspace:*"
   },
   "devDependencies": {
+    "@scalar/openapi-parser": "0.29.38",
     "@types/node": "^24.0.0",
     "typescript": "^5.9.0",
     "vitest": "^3.2.0"

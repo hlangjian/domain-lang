@@ -1,4 +1,4 @@
-import type { DomainModuleIR, SourceRange } from "../ir/types.js";
+import type { DomainModuleIR, SourceRange } from "./types.js";
 import {
   analyzeModuleReferences,
   bindModuleImports,
@@ -12,7 +12,7 @@ import {
   type ProjectAnalysis,
   type SpikeDiagnostic,
   type SymbolInfo,
-} from "../ir/analyze.js";
+} from "./analyze.js";
 
 export interface IncrementalRunStats {
   readonly recomputed: readonly string[];

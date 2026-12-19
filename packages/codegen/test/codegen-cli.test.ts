@@ -25,7 +25,7 @@ function capture() {
   };
 }
 
-const schema = resolve("../compiler/examples/order-flow-codefirst.ts");
+const schema = resolve("examples/order-flow.ts");
 
 describe("Langium-free code-first CLI/API", () => {
   it("depends only on core and schema", () => {

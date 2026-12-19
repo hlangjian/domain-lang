@@ -1,13 +1,22 @@
 # TypeScript code-first frontend
 
-`packages/codegen` (package `domain-lang-codegen`) is the Langium-free
-code-first CLI/API. It depends only on `domain-lang-schema` and
-`domain-lang-core`; the generated IR feeds the same analyzer and generator as
-`.domain` files.
+domain-lang is now TypeScript-first. A schema is an ordinary TypeScript module
+that builds a `DomainProgramIR`; analyzer, generators and CLI are all
+Langium-free.
+
+```text
+domain-lang-schema   builders + Infer
+        ↓
+domain-lang-core     Domain IR, analyzer, incremental analysis, generators
+        ↓
+domain-lang-codegen  CLI + re-exported builder/core API
+```
+
+## Model example
 
 ```ts
 import {
-  model, optional, scalar, typeAlias, type Infer,
+  defineModule, defineProgram, model, optional, scalar, typeAlias, type Infer,
 } from "domain-lang-schema";
 
 const OrderId = typeAlias("OrderId", scalar("uuid"));
@@ -15,15 +24,18 @@ const Order = model("Order", {
   id: OrderId,
   note: optional(scalar("string")),
 });
+
+const program = defineProgram([
+  defineModule({ boundary: "sales", name: "ordering", declarations: [OrderId, Order] }),
+]);
+
 type Order = Infer<typeof Order>;
 ```
-
-The repository example imports `domain-lang-schema`.
 
 ## Builders
 
 - `scalar("string" | "uuid" | "decimal" | "int" | ...)`
-- `typeAlias(name, target)` — transparent TypeScript alias
+- `typeAlias(name, target)`
 - `model(name, fields, options?)`
 - `error(name, fields, options?)`
 - `event(name, fields, { public: true | false })`
@@ -36,27 +48,21 @@ The repository example imports `domain-lang-schema`.
 - `defineModule({ boundary, name, declarations, endpoints?, apis? })`
 - `defineProgram(modules)` returns `DomainProgramIR`
 
-Every builder returns a runtime descriptor and a TypeScript output type usable
-with `Infer<typeof Schema>`. `optional` produces an optional property in
-`Infer<Model>`. `union` produces a discriminated union with `kind` and optional
-`value`, matching the generated TypeScript.
+Every schema builder has a TypeScript output type usable with
+`Infer<typeof Schema>`. `optional` becomes an optional property for model fields,
+or an optional query/header parameter inside `endpoint.request`.
 
-## Endpoint / API builders
-
-The TypeScript builder is the primary surface for the experimental API layer.
-`endpoint(...)` and `api(...)` produce the same `EndpointIR` / `ApiIR` that the
-Langium frontend produces, so analysis, validation and OpenAPI generation are
-shared.
+## Endpoint and API example
 
 ```ts
 import {
-  analyzeProgram, api, defineModule, defineProgram, endpoint, model, optional, scalar,
+  analyzeProgram, api, defineModule, defineProgram, endpoint, optional, scalar,
 } from "domain-lang-codegen";
-import { generateOpenApi32 } from "domain-lang-core";
+import { generateOpenApi32 } from "domain-lang-codegen";
 
-const Order = model("Order", { id: scalar("uuid") });
 const getOrder = endpoint({
   name: "getOrder",
+  description: "Get one order.",
   method: "GET",
   path: "/orders/{orderId}",
   request: {
@@ -77,7 +83,7 @@ const program = defineProgram([
   defineModule({
     boundary: "shop",
     name: "order_api",
-    declarations: [Order],
+    declarations: [],
     endpoints: [getOrder],
     apis: [OrderApi],
   }),
@@ -89,64 +95,70 @@ const [openapi] = generateOpenApi32(analysis, { apiVersion: "0.1.0" });
 
 Builder rules:
 
-- `request.path` is a record of named schema references matching `{name}` in `path`
-- `optional(schema)` marks a query parameter or request header as optional; a
-  plain schema is required
-- `request.contentType` + `request.body` are both required to generate a request body
-- response keys (for example `Ok`) become response branch names
-- endpoint objects can be created in one module and referenced by an `api` in
-  another; endpoint refs use direct `targetId` like domain type refs
-- paths, response status/media type checks and other API diagnostics come from
-  the same `analyzeProgram` as the `.domain` frontend
-- `generateOpenApi32` is also re-exported by `domain-lang-codegen`
-
-Only the data schema builders are fully supported so far; validation libraries
-(Zod etc.) and constraint metadata (`min`, `maxLength`, examples/defaults) are
-future work.
+- `request.path` is a record of schema references matching the `{name}` placeholders in `path`
+- `optional(schema)` marks a query parameter or request header optional; a plain schema is required
+- `request.contentType` and `request.body` must be given together
+- response keys (for example `Ok`) are response branch names
+- an endpoint can be declared in one module and referenced by an `api` in another;
+  endpoint references use direct `targetId`, just like domain type references
+- paths, response status/content-type checks and all other semantic diagnostics
+  come from `analyzeProgram`
+- `generateTypeScript(analysis)` and `generateOpenApi32(analysis, options)` are pure functions
 
 ## CLI
 
+Build first (`pnpm build`), then run the compiled CLI:
+
 ```powershell
-pnpm build
+node packages/codegen/dist/cli.js check --schema packages/codegen/examples/order-flow.ts
+
 node packages/codegen/dist/cli.js gen `
-  --schema packages/compiler/examples/order-flow-codefirst.ts `
+  --schema packages/codegen/examples/order-flow.ts `
   --out generated --target typescript
+
+node packages/codegen/dist/cli.js openapi `
+  --schema packages/codegen/examples/order-api.ts `
+  --out generated-openapi --api-version 0.1.0
 ```
 
-The schema module default-exports a `DomainProgramIR` from `defineProgram`.
-The same analysis and generator used for `.domain` files runs on it. A builder
-reference uses a direct `targetId` in the IR rather than path imports; boundary
-and visibility checks are still performed by the shared analyzer.
+The `domain-lang-codegen` bin exposes the same commands. A schema module
+default-exports a `DomainProgramIR`. `check`, `gen` and `openapi` all support
+`--json`.
+
+Examples in this repository:
+
+- `packages/codegen/examples/order-flow.ts` — models, unions, events and services
+- `packages/codegen/examples/order-api.ts` — endpoint/API model with OpenAPI 3.2 output
+- `packages/codegen/examples/openapi/OrderApi.openapi.json` — checked-in generated output
+  (`pnpm generate:api-openapi` regenerates it)
 
 ## Programmatic API
 
 ```ts
 import {
-  analyzeProgram, defineProgram, generateTypeScript,
+  analyzeProgram,
+  defineProgram,
+  generateOpenApi32,
+  generateTypeScript,
+  IncrementalProjectAnalyzer,
 } from "domain-lang-codegen";
 
 const analysis = analyzeProgram(defineProgram(modules));
 const files = generateTypeScript(analysis);
+const [openapi] = generateOpenApi32(analysis, { apiVersion: "0.1.0" });
 ```
 
-Package graph:
-
-```text
-domain-lang-core          (IR + analyzer + generator)
-  ├─ domain-lang-schema   (builder + Infer)
-  │    └─ domain-lang-codegen (CLI + API)
-  └─ domain-lang-cli      (Langium frontend + .domain CLI + LSP)
-```
-
-`domain-lang-codegen` has no Langium dependency. The existing
-`domain-lang-cli --schema` convenience entry remains for compatibility, but
-the standalone `domain-lang-codegen` CLI is the dependency-light route.
+`IncrementalProjectAnalyzer` accepts module IR snapshots and invalidates direct
+`targetId` dependencies (domain types and endpoint references) using the union
+of old and new dependency edges.
 
 ## Not in scope yet
 
-- Runtime `parse()`/`validate()` (like `zod.parse`)
-- Zod adapter
-- Compile-time boundary-visibility enforcement in TypeScript; the shared IR
-  analyzer reports those diagnostics when the program is built.
+- Runtime `parse()` / `validate()` and a Zod adapter
+- Compile-time boundary visibility; the analyzer reports those diagnostics when
+  the program is analyzed
+- `example` / `default` / schema constraints metadata; TypeScript builders are
+  intended to be the first surface for these features when designed
 
-See [IR-SPEC.md](IR-SPEC.md) for the IR contract and the original staged plan.
+See [OPENAPI-3.2-EXPERIMENT.md](OPENAPI-3.2-EXPERIMENT.md) for generator details
+and current model gaps.

@@ -4,6 +4,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import {
+  generateOpenApi32,
   generateTypeScript,
   loadGenerator,
   loadSchemaProgram,
@@ -28,6 +29,7 @@ function usage(): string {
     "  domain-lang-codegen check --schema model.ts [--json]",
     "  domain-lang-codegen gen --schema model.ts --out generated [--target typescript] [--json]",
     "  domain-lang-codegen gen --schema model.ts --out generated --generator my-generator.ts [--json]",
+    "  domain-lang-codegen openapi --schema model.ts --out openapi [--api-version 0.1.0] [--json]",
   ].join("\n");
 }
 
@@ -60,6 +62,7 @@ export async function runCli(argv: string[], io: CliIO = defaultIO): Promise<num
         out: { type: "string" },
         target: { type: "string", default: "typescript" },
         generator: { type: "string" },
+        "api-version": { type: "string" },
         json: { type: "boolean", default: false },
       },
     });
@@ -162,6 +165,57 @@ export async function runCli(argv: string[], io: CliIO = defaultIO): Promise<num
       }, null, 2));
     } else {
       io.stdout(`Generated ${files.length} files with generator '${generatorName}' in ${absoluteOut}`);
+    }
+    return 0;
+  }
+
+  if (command === "openapi") {
+    const outDir = parsed.values.out ? String(parsed.values.out) : undefined;
+    if (!outDir) {
+      io.stderr("Missing required option --out");
+      return 2;
+    }
+    if (diagnostics.length > 0) {
+      if (json) {
+        io.stdout(JSON.stringify({ ok: false, diagnostics }, null, 2));
+      } else {
+        printDiagnostics(diagnostics, io);
+      }
+      return 1;
+    }
+    const apiVersion = parsed.values["api-version"]
+      ? String(parsed.values["api-version"])
+      : undefined;
+    let files: GeneratedFile[];
+    try {
+      files = generateOpenApi32(analysis, { apiVersion });
+    } catch (error) {
+      io.stderr(error instanceof Error ? error.message : String(error));
+      return 2;
+    }
+    if (files.length === 0) {
+      io.stderr("No api declarations found in the schema");
+      return 1;
+    }
+    const absoluteOut = resolve(outDir);
+    rmSync(absoluteOut, { recursive: true, force: true });
+    for (const file of files) {
+      const destination = resolve(absoluteOut, file.path);
+      if (!destination.startsWith(absoluteOut)) {
+        throw new Error(`Generator attempted to write outside output directory: ${file.path}`);
+      }
+      mkdirSync(dirname(destination), { recursive: true });
+      writeFileSync(destination, file.content, "utf8");
+    }
+    if (json) {
+      io.stdout(JSON.stringify({
+        ok: true,
+        outDir: absoluteOut,
+        generator: "openapi3.2",
+        files: files.map(file => ({ path: file.path, bytes: Buffer.byteLength(file.content) })),
+      }, null, 2));
+    } else {
+      io.stdout(`Generated ${files.length} OpenAPI 3.2 documents in ${absoluteOut}`);
     }
     return 0;
   }

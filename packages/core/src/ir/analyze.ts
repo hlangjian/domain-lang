@@ -239,10 +239,10 @@ function addTargetDependencies(
 }
 
 /**
- * Dependency module paths used by incremental invalidation. The Langium
- * frontend records dependencies as explicit imports, while code-first IR can
- * reference declarations directly through targetId without an import list;
- * both forms must produce invalidation edges.
+ * Dependency module paths used by incremental invalidation. IR can record
+ * dependencies as explicit imports, while code-first modules reference
+ * declarations directly through targetId without an import list; both forms
+ * must produce invalidation edges.
  */
 export function collectModuleDependencies(module: DomainModuleIR): Set<string> {
   const filePath = normalizeProjectPath(module.path);

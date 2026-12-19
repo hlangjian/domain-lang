@@ -7,7 +7,7 @@ export interface GeneratedFile {
 }
 
 export interface GeneratorContext {
-  /** Absolute path of the domain.config.json used for this generation run. */
+  /** Absolute path of the schema file used for this generation run. */
   readonly configPath: string;
   readonly rootDir: string;
 }

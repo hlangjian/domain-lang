@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   defineModule,
   defineProgram,
+  IncrementalProjectAnalyzer,
   list,
   model,
   scalar,
-} from "../../schema/src/index.js";
-import { IncrementalProjectAnalyzer } from "../src/language/incremental-project-analysis.js";
+} from "../src/index.js";
 
 describe("incremental analysis for code-first targetId references", () => {
   it("invalidates modules whose only dependency is a nested targetId", () => {

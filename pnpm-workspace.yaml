@@ -1,11 +1,8 @@
 packages:
   - "packages/*"
-  - "tree-sitter-domain"
-  - "editors/zed"
 
 allowBuilds:
   esbuild: true
-  tree-sitter-cli: true
 minimumReleaseAgeExclude:
   - '@scalar/helpers@0.21.5'
   - '@scalar/json-magic@0.24.7'

@@ -6,7 +6,7 @@
   "engines": {
     "node": ">=22.18.0"
   },
-  "description": "TypeScript code-first builder for domain-lang models",
+  "description": "TypeScript code-first builder for domain-lang models and APIs",
   "files": ["dist"],
   "repository": {
     "type": "git",

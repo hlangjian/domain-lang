@@ -1,6 +1,0 @@
-node_modules/
-.zig-cache/
-*.dll
-*.pdb
-*.lib
-.tmp*

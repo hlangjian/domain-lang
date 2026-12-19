@@ -6,7 +6,7 @@
   "engines": {
     "node": ">=22.18.0"
   },
-  "description": "Langium-neutral Domain IR, analyzer and TypeScript generator for domain-lang",
+  "description": "Domain IR, analyzer, TypeScript generator and OpenAPI generator for domain-lang",
   "files": ["dist"],
   "repository": {
     "type": "git",

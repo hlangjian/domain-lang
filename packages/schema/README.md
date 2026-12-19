@@ -3,8 +3,8 @@
 TypeScript code-first builder for
 [domain-lang](https://github.com/hlangjian/domain-lang) models.
 
-It produces the same Domain IR as the `.domain` parser, so semantic analysis,
-boundary visibility and TypeScript generation are shared.
+It produces the `DomainProgramIR` consumed by the analyzer and shared
+generators.
 
 ```ts
 import {
@@ -50,8 +50,9 @@ const OrderApi = api({ name: "OrderApi", endpoints: [getOrder] });
 ```
 
 Pass `endpoints` and `apis` to `defineModule(...)`; `defineProgram(...)`
-produces the same EndpointIR/ApiIR as the `.domain` frontend. Endpoint refs use
-direct target ids, so an api can reference endpoints declared in other modules.
+produces the `EndpointIR` / `ApiIR` used by the analyzer and OpenAPI generator.
+Endpoint refs use direct target ids, so an api can reference endpoints declared
+in other modules.
 
 ## License
 

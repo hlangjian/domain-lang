@@ -1,7 +1,0 @@
-{
-  "name": "domain-lang-zed",
-  "version": "0.1.0",
-  "private": true,
-  "license": "MIT",
-  "description": "Grammar-only Zed extension for domain-lang"
-}

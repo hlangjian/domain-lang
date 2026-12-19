@@ -10,7 +10,6 @@ const releaseOrder = [
   { directory: "packages/core", npmName: "domain-lang-core" },
   { directory: "packages/schema", npmName: "domain-lang-schema" },
   { directory: "packages/codegen", npmName: "domain-lang-codegen" },
-  { directory: "packages/compiler", npmName: "domain-lang-cli" },
 ];
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -26,7 +25,7 @@ function usage() {
     "  node scripts/release-npm.mjs pack",
     "  node scripts/release-npm.mjs publish [--provenance]",
     "",
-    "publish packs and validates all four packages first, then deploys them",
+    "publish packs and validates all release packages first, then deploys them",
     "sequentially in dependency order with npm publish.",
   ].join("\n"));
 }
@@ -98,7 +97,7 @@ function pack() {
   const versions = new Set(entries.map(entry => entry.version));
   if (versions.size !== 1) {
     throw new Error(
-      `All four packages must share one version, found: ${[...versions].join(", ")}`
+      `All release packages must share one version, found: ${[...versions].join(", ")}`
     );
   }
   const [version] = versions;

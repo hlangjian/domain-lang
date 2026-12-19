@@ -1,10 +1,9 @@
 /**
- * Langium-neutral semantic IR for domain-lang.
+ * Semantic IR for domain-lang.
  *
- * The Langium parser and the future TypeScript builder both produce this
- * shape. Analysis and code generation should depend only on these types.
- * Source ranges are optional so a code-first frontend does not need to fake
- * parser locations.
+ * The TypeScript builder produces this shape. Analysis and code generation
+ * depend only on these types. Source ranges are optional metadata for tools
+ * that have source positions.
  */
 export interface TextPosition {
   readonly line: number;
@@ -163,7 +162,7 @@ export interface TypeExpressionIR {
   /** Raw written name: a builtin name or a (possibly qualified) user type name. */
   readonly name: string;
   /**
-   * Optional direct symbol target for code-first builders. Langium-backed
+   * Optional direct symbol target for code-first builders. Import-backed
    * expressions leave this unset and resolve by module imports and name.
    */
   readonly targetId?: SymbolId;
@@ -236,7 +235,7 @@ export interface EndpointIR {
 
 export interface EndpointReferenceIR {
   readonly name: string;
-  /** Direct endpoint target for code-first builders; Langium uses import lookup. */
+  /** Direct endpoint target for code-first builders; name lookup is the fallback. */
   readonly targetId?: SymbolId;
   readonly range?: SourceRange;
 }

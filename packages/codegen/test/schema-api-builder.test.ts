@@ -14,10 +14,10 @@ import {
   optional,
   scalar,
   typeAlias,
-} from "../../schema/src/index.js";
-import { analyzeProgram } from "../src/ir/analyze.js";
-import { generateOpenApi32 } from "../src/generators/openapi32.js";
-import { IncrementalProjectAnalyzer } from "../src/language/incremental-project-analysis.js";
+  analyzeProgram,
+  generateOpenApi32,
+  IncrementalProjectAnalyzer,
+} from "../src/index.js";
 
 function orderApiBuilders() {
   const OrderId = typeAlias("OrderId", scalar("uuid"));
@@ -111,7 +111,7 @@ describe("TypeScript schema builder endpoint/API support", () => {
     expect(generated.path).toBe("OrderApi.openapi.json");
     expect((await validate(generated.document)).valid).toBe(true);
     const onDisk = readFileSync(
-      resolve("examples/api-flow/openapi/OrderApi.openapi.json"),
+      resolve("examples/openapi/OrderApi.openapi.json"),
       "utf8"
     );
     expect(generated.content).toBe(onDisk);

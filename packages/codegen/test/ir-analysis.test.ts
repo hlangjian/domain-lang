@@ -3,11 +3,12 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   analyzeProgram,
+  generateTypeScript,
   publicNamesByBoundary,
-} from "../src/ir/analyze.js";
-import { generateTypeScript } from "../src/generators/typescript.js";
-import { symbolId, type DomainProgramIR } from "../src/ir/types.js";
-import type { ServiceDeclarationIR } from "../src/ir/types.js";
+  symbolId,
+  type DomainProgramIR,
+  type ServiceDeclarationIR,
+} from "../src/index.js";
 
 const path = "sales/pricing.domain";
 
@@ -127,7 +128,7 @@ describe("IR-driven analysis and generation", () => {
     expect(analyzeProgram(program).diagnostics.every(diagnostic => diagnostic.range === undefined)).toBe(true);
   });
 
-  it("keeps core IR analyzer and generator free of Langium imports/AST types", () => {
+  it("keeps core IR analyzer and generators free of parser/editor dependencies", () => {
     const coreRoot = resolve("../core/src");
     const irFiles = readdirSync(resolve(coreRoot, "ir")).filter(file => file.endsWith(".ts"));
     for (const file of irFiles) {

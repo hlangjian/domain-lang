@@ -15,10 +15,10 @@ import {
   typeAlias,
   union,
   variant,
+  analyzeProgram,
+  generateTypeScript,
   type Infer,
-} from "../../schema/src/index.js";
-import { analyzeProgram } from "../src/ir/analyze.js";
-import { generateTypeScript } from "../src/generators/typescript.js";
+} from "../src/index.js";
 
 describe("TypeScript schema builder", () => {
   it("builds IR, analyzes it, and infers TypeScript model types", () => {

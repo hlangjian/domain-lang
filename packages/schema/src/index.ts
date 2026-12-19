@@ -650,8 +650,8 @@ function buildApi(
 }
 
 /**
- * Convert code-first builder objects into the same Domain IR the Langium
- * frontend produces. Direct references use targetId instead of import names.
+ * Convert code-first builder objects into Domain IR. Direct references use
+ * targetId instead of import names.
  */
 export function defineProgram(modules: readonly ModuleBuilder[]): DomainProgramIR {
   const modulePaths = modules.map(module => `${module.boundary}/${module.name}.domain`);

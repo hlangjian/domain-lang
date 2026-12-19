@@ -2,37 +2,36 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { EmptyFileSystem } from "langium";
-import { parseHelper } from "langium/test";
 import { validate } from "@scalar/openapi-parser";
-import { createDomainServices } from "../src/language/domain-module.js";
-import type { DomainFile } from "../src/language/generated/ast.js";
-import { analyzeProject } from "../src/language/project-analysis.js";
-import { loadProject } from "../src/project/load-project.js";
 import {
+  analyzeProgram,
+  api,
+  defineModule,
+  defineProgram,
+  endpoint,
+  error,
   generateOpenApi32,
+  model,
   OpenApi32GenerationError,
-} from "../src/generators/openapi32.js";
+  optional,
+  scalar,
+  union,
+  variant,
+  type DomainProgramIR,
+} from "../src/index.js";
 import { runCli } from "../src/cli.js";
+import exampleProgram from "../examples/order-api.js";
 
-async function analyze(path: string, text: string) {
-  const services = createDomainServices(EmptyFileSystem).domain;
-  const parse = parseHelper<DomainFile>(services);
-  const document = await parse(text, {
-    documentUri: `file:///workspace/${path}`,
-  });
-  expect(document.parseResult.lexerErrors).toEqual([]);
-  expect(document.parseResult.parserErrors).toEqual([]);
-  return analyzeProject([
-    { path, boundary: path.split("/")[0], ast: document.parseResult.value },
-  ]);
+function analyze(program: DomainProgramIR) {
+  const analysis = analyzeProgram(program);
+  expect(analysis.diagnostics).toEqual([]);
+  return analysis;
 }
 
-describe("OpenAPI 3.2 generator experiment", () => {
-  it("generates a valid 3.2 document from the API example", async () => {
-    const loaded = await loadProject(resolve("examples/api-flow/domain.config.json"));
-    expect(loaded.diagnostics).toEqual([]);
-    const [generated] = generateOpenApi32(loaded.analysis, { apiVersion: "1.2.3" });
+describe("OpenAPI 3.2 generator", () => {
+  it("generates a valid 3.2 document from the TS builder example", async () => {
+    const analysis = analyze(exampleProgram);
+    const [generated] = generateOpenApi32(analysis, { apiVersion: "1.2.3" });
     expect(generated.apiName).toBe("OrderApi");
     expect(generated.path).toBe("OrderApi.openapi.json");
     expect(generated.document.openapi).toBe("3.2.0");
@@ -76,52 +75,48 @@ describe("OpenAPI 3.2 generator experiment", () => {
     });
 
     const checkedIn = readFileSync(
-      resolve("examples/api-flow/openapi/OrderApi.openapi.json"),
+      resolve("examples/openapi/OrderApi.openapi.json"),
       "utf8"
     );
-    expect(generateOpenApi32(loaded.analysis)[0].content).toBe(checkedIn);
+    expect(generateOpenApi32(analysis)[0].content).toBe(checkedIn);
   });
 
   it("maps unions and same-status content alternatives", async () => {
-    const analysis = await analyze(
-      "sales/pet.api",
-      `
-model Cat { name: string }
-model Dog { name: string }
-union Pet {
-  Cat(Cat)
-  Dog(Dog)
-}
-
-endpoint getPet {
-  GET "/pets/{id}"
-  request {
-    path { id: uuid }
-  }
-  responses {
-    OkJson {
-      content-type "application/json"
-      status-code 200
-      headers { "X-Rate"?: int }
-      body Pet
-    }
-    OkText {
-      content-type "text/plain"
-      status-code 200
-      headers { "X-Rate"?: int }
-      body string
-    }
-  }
-}
-
-api PetApi {
-  endpoints { getPet }
-}
-`
+    const Cat = model("Cat", { name: scalar("string") });
+    const Dog = model("Dog", { name: scalar("string") });
+    const Pet = union("Pet", { Cat: variant(Cat), Dog: variant(Dog) });
+    const getPet = endpoint({
+      name: "getPet",
+      method: "GET",
+      path: "/pets/{id}",
+      request: { path: { id: scalar("uuid") } },
+      responses: {
+        OkJson: {
+          statusCode: 200,
+          contentType: "application/json",
+          headers: { "X-Rate": optional(scalar("int")) },
+          body: Pet,
+        },
+        OkText: {
+          statusCode: 200,
+          contentType: "text/plain",
+          headers: { "X-Rate": optional(scalar("int")) },
+          body: scalar("string"),
+        },
+      },
+    });
+    const analysis = analyze(
+      defineProgram([
+        defineModule({
+          boundary: "sales",
+          name: "pet",
+          declarations: [Cat, Dog, Pet],
+          endpoints: [getPet],
+          apis: [api({ name: "PetApi", endpoints: [getPet] })],
+        }),
+      ])
     );
-    expect(analysis.diagnostics).toEqual([]);
     const [generated] = generateOpenApi32(analysis, { apiVersion: "1.0.0" });
-    expect(generated.document.openapi).toBe("3.2.0");
     const paths = generated.document.paths as Record<string, Record<string, any>>;
     const response = paths["/pets/{id}"].get.responses["200"];
     expect(Object.keys(response.content)).toEqual(["application/json", "text/plain"]);
@@ -132,43 +127,44 @@ api PetApi {
     const petSchema = generated.document.components.schemas.Pet as Record<string, any>;
     expect(petSchema.oneOf).toHaveLength(2);
     expect(petSchema.oneOf[0].properties.kind).toEqual({ const: "Cat", type: "string" });
-    const validation = await validate(generated.document);
-    expect(validation.valid).toBe(true);
+    expect((await validate(generated.document)).valid).toBe(true);
   });
 
-  it("reports response shapes OpenAPI 3.2 cannot represent faithfully", async () => {
-    const analysis = await analyze(
-      "sales/problem.api",
-      `
-endpoint bad {
-  GET "/bad"
-  request {}
-  responses {
-    Json {
-      content-type "application/json"
-      status-code 200
-      headers { "X-Only-Json": string }
-      body string
-    }
-    Text {
-      content-type "text/plain"
-      status-code 200
-      body string
-    }
-  }
-}
-
-api BadApi {
-  endpoints { bad }
-}
-`
+  it("reports response shapes OpenAPI 3.2 cannot represent faithfully", () => {
+    const bad = endpoint({
+      name: "bad",
+      method: "GET",
+      path: "/bad",
+      responses: {
+        Json: {
+          statusCode: 200,
+          contentType: "application/json",
+          headers: { "X-Only-Json": scalar("string") },
+          body: scalar("string"),
+        },
+        Text: {
+          statusCode: 200,
+          contentType: "text/plain",
+          body: scalar("string"),
+        },
+      },
+    });
+    const analysis = analyze(
+      defineProgram([
+        defineModule({
+          boundary: "sales",
+          name: "problem",
+          declarations: [],
+          endpoints: [bad],
+          apis: [api({ name: "BadApi", endpoints: [bad] })],
+        }),
+      ])
     );
-    expect(analysis.diagnostics).toEqual([]);
     expect(() => generateOpenApi32(analysis)).toThrowError(OpenApi32GenerationError);
     expect(() => generateOpenApi32(analysis)).toThrow(/same-status responses with different headers/);
   });
 
-  it("exposes OpenAPI generation through the CLI", async () => {
+  it("exposes OpenAPI generation through the Langium-free CLI", async () => {
     const outDir = mkdtempSync(join(tmpdir(), "domain-openapi-"));
     try {
       const stdout: string[] = [];
@@ -176,8 +172,8 @@ api BadApi {
       const code = await runCli(
         [
           "openapi",
-          "--config",
-          resolve("examples/api-flow/domain.config.json"),
+          "--schema",
+          resolve("examples/order-api.ts"),
           "--out",
           outDir,
           "--api-version",
@@ -206,37 +202,38 @@ api BadApi {
   });
 
   it("maps QUERY and TRACE and a typed request body with OpenAPI 3.2", async () => {
-    const analysis = await analyze(
-      "sales/methods.api",
-      `
-model SearchRequest { text: string }
-model SearchResult { found: int }
-
-endpoint traceMe {
-  TRACE "/trace"
-  request {}
-  responses {
-    Ok { status-code 204 }
-  }
-}
-
-endpoint querySearch {
-  QUERY "/search"
-  request {
-    content-type "application/json"
-    body SearchRequest
-  }
-  responses {
-    Ok { content-type "application/json" status-code 200 body SearchResult }
-  }
-}
-
-api MethodsApi {
-  endpoints { traceMe, querySearch }
-}
-`
+    const SearchRequest = model("SearchRequest", { text: scalar("string") });
+    const SearchResult = model("SearchResult", { found: scalar("int") });
+    const traceMe = endpoint({
+      name: "traceMe",
+      method: "TRACE",
+      path: "/trace",
+      responses: { Ok: { statusCode: 204 } },
+    });
+    const querySearch = endpoint({
+      name: "querySearch",
+      method: "QUERY",
+      path: "/search",
+      request: { contentType: "application/json", body: SearchRequest },
+      responses: {
+        Ok: {
+          statusCode: 200,
+          contentType: "application/json",
+          body: SearchResult,
+        },
+      },
+    });
+    const analysis = analyze(
+      defineProgram([
+        defineModule({
+          boundary: "sales",
+          name: "methods",
+          declarations: [SearchRequest, SearchResult],
+          endpoints: [traceMe, querySearch],
+          apis: [api({ name: "MethodsApi", endpoints: [traceMe, querySearch] })],
+        }),
+      ])
     );
-    expect(analysis.diagnostics).toEqual([]);
     const [generated] = generateOpenApi32(analysis);
     const paths = generated.document.paths as Record<string, Record<string, any>>;
     expect(paths["/trace"].trace.responses["204"]).toBeDefined();
