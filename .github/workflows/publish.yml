@@ -1,4 +1,4 @@
-name: Publish npm package
+name: Publish npm packages
 
 on:
   push:
@@ -17,7 +17,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
 
@@ -35,7 +35,9 @@ jobs:
       - run: pnpm run build
       - run: pnpm run test
 
+      # pnpm pack rewrites workspace:* specs. Publishing starts only after all
+      # four tarballs are packed and validated, in dependency order:
+      # core -> schema -> codegen -> cli.
       # npm exchanges the GitHub OIDC token for a short-lived publish token.
       # No NPM_TOKEN secret is stored in this repository.
-      - run: npm publish --provenance --access public
-        working-directory: packages/compiler
+      - run: node scripts/release-npm.mjs publish --provenance

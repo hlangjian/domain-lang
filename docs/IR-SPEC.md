@@ -124,5 +124,3 @@ optional Zod adapter are a later phase and are not required for the IR adapter.
 ## Optional follow-ups
 
 - Runtime `parse()`/`validate()` helpers and an optional Zod adapter.
-- Publishing `domain-lang-core`, `domain-lang-schema` and `domain-lang-cli`
-  through the npm trusted-publishing flow.

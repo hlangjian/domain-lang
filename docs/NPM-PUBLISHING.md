@@ -1,102 +1,141 @@
 # npm 工具链发布手册
 
-## 当前状态
+## 当前状态（2026-12-19）
 
-`packages/compiler` 已准备为 npm 包 **`domain-lang-cli`**（首次发布前确认名称仍可用；2026-12-18 查询为未占用）。
+四个包均**尚未发布**，npm registry 查询均为 404；npm 账号的 2FA 恢复仍在等待用户处理。
 
-- 版本：`0.1.0`
-- 要求：Node.js >= 22.18
-- `bin`：`domain-lang`、`domain-lang-lsp`
-- `exports`：`domain-lang-cli/codegen-sdk`
-- 构建产物：`dist/`（不入库，`npm pack` 前由 prepack 构建）
-- 依赖：运行时只保留 `langium` 与 `vscode-languageserver`
-- 许可证：MIT
+| 顺序 | npm 包 | 目录 | 运行时依赖 |
+|---:|---|---|---|
+| 1 | `domain-lang-core` | `packages/core` | 无 |
+| 2 | `domain-lang-schema` | `packages/schema` | `domain-lang-core` |
+| 3 | `domain-lang-codegen` | `packages/codegen` | `domain-lang-core`、`domain-lang-schema` |
+| 4 | `domain-lang-cli` | `packages/compiler` | `domain-lang-core`、Langium、VS Code LSP |
+
+四包当前版本都是 `0.1.0`。共同的约定：
+
+- 版本必须一致；`scripts/release-npm.mjs` 遇到混合版本会直接失败
+- `publishConfig.access = public`
+- `files` 只打包 `dist`；npm 会自动附带各包 README 和 LICENSE
+- 所有包在 `package.json` 中声明同一 GitHub 仓库以及各自的 `repository.directory`
+- 要求 Node.js >= 22.18
 - 发布 workflow：`.github/workflows/publish.yml`
 
-目前**还没有首次发布**。首次发布需要账号登录；之后的发布可以完全由 GitHub Actions 完成。
+## 发布脚本
 
-## 为什么需要一次人工登录
+根目录脚本集中定义了严格的依赖发布顺序：
 
-npm 的 Trusted Publishing 只能在包已存在后，在该包的 npmjs.com Settings 页面配置。因此第一次需要本地登录发布一次；之后 GitHub Actions 用 OIDC 短时令牌发布，不再需要密码或长期 token。
+```text
+domain-lang-core → domain-lang-schema → domain-lang-codegen → domain-lang-cli
+```
+
+`scripts/release-npm.mjs` 做三件事：
+
+1. 检查四个包版本一致，以及 release tag（如果存在）等于 `v<version>`
+2. 用 `pnpm pack` 生成所有 tarball，验证 `workspace:*` 已经改写成精确版本，并且内部依赖版本等于当前版本
+3. `publish` 模式按上面的顺序**逐个**执行 `npm publish <tarball> --access public`（CI 中再加 `--provenance`）
+
+所有 tarball 在**第一个包发布前**就全部打包并验证完毕，避免发布到一半才发现后面的包缺 dist 或 workspace 依赖没改写。
+
+本地只打包、不发布：
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm run build
+node scripts/release-npm.mjs pack
+```
+
+产物位于 `tmp/npm-release/`，该目录被 `.gitignore` 忽略。检查完成后可以删除。
 
 ## 首次发布（本地，一次性）
 
-在任意 PowerShell 中：
+Trusted Publishing 只能在包已经存在后，在 npmjs.com 的包 Settings 页面配置。因此四个包的第一次发布需要本地登录：
 
 ```powershell
 npm login
 npm whoami
 ```
 
-按浏览器或终端提示完成登录和 2FA。如果忘记密码，在 npmjs.com 的登录页用邮箱重置；不要把密码或验证码发给我。
+按浏览器或终端提示完成登录和 2FA。不要把密码或验证码发给我。
 
-然后在仓库根目录：
-
-```powershell
-pnpm install
-pnpm --filter domain-lang-cli build
-pnpm --filter domain-lang-cli test
-cd packages/compiler
-npm publish --access public
-```
-
-`npm publish` 会触发 `prepack` 重新构建。首次发布会有一次性验证码/2FA 确认。发布后检查：
+然后从仓库根目录执行：
 
 ```powershell
-npx -y -p domain-lang-cli domain-lang --help
+pnpm install --frozen-lockfile
+pnpm run build
+pnpm run test
+node scripts/release-npm.mjs publish
 ```
 
-## 配置 Trusted Publisher（首次发布后马上做）
+`publish` 会先执行 `pack`，再按 core → schema → codegen → cli 的顺序发布四个 `0.1.0` tarball。本地发布不带 provenance，npm 可能会为每个包要求一次 2FA 确认。
 
-在 npmjs.com 打开 `domain-lang-cli` 包 → **Settings → Trusted publishing → GitHub Actions**，填写：
+发布后检查四个包：
+
+```powershell
+npm view domain-lang-core@0.1.0 version
+npm view domain-lang-schema@0.1.0 version
+npm view domain-lang-codegen@0.1.0 version
+npm view domain-lang-cli@0.1.0 version
+```
+
+## 为四个包配置 Trusted Publisher
+
+首次发布后，打开每个包的 npmjs.com **Settings → Trusted publishing → GitHub Actions**，都填写：
 
 - Organization or user: `hlangjian`
 - Repository: `domain-lang`
 - Workflow filename: `publish.yml`
 - Environment name: 留空
-- 允许直接 publish（否则只能 staged publish，需要人工批准）
+- 允许直接 publish（不是 staged publish）
 
-也可以尝试 npm CLI（当前 npm 11.13 提供 `npm trust github`；字段以 npmjs.com 页面为准）：
+也可以使用 npm CLI（字段以 npmjs.com 页面为准）：
 
 ```powershell
+npm trust github domain-lang-core --file publish.yml --repo hlangjian/domain-lang
+npm trust github domain-lang-schema --file publish.yml --repo hlangjian/domain-lang
+npm trust github domain-lang-codegen --file publish.yml --repo hlangjian/domain-lang
 npm trust github domain-lang-cli --file publish.yml --repo hlangjian/domain-lang
 ```
 
-**注意：** 新建的 trusted publisher 配置必须在 2 天内完成一次成功发布来验证，否则会过期。首次手工发布了 `0.1.0` 后，不要马上给 `v0.1.0` 推 tag —— 版本已经存在，workflow 的发布会失败。应当把版本改成 `0.1.1`（或其他未发布版本），提交后再配置 trusted publisher，并在 2 天内推送 `v0.1.1` tag 来验证。
+**注意：** 新建 Trusted Publisher 配置需要在 2 天内完成一次成功发布来验证，否则会过期。四个包都首次发布 `0.1.0` 后，不要马上推 `v0.1.0` tag——版本已经存在，workflow 会失败。应当把四个包的版本一起改成 `0.1.1`，提交后推送 `v0.1.1` tag 来验证。`scripts/release-npm.mjs` 会检查 tag 与版本是否一致。
 
 配置完成后，建议在包 Settings → Publishing access 里选择 “Require two-factor authentication and disallow tokens”，进一步减少长期 token 风险。
 
 ## 后续自动发布
 
-每次发布改 `packages/compiler/package.json` 的 `version`，提交并推送，然后：
+每次发布在**同一个提交**中更新四个包的版本，然后提交并推送：
 
 ```powershell
-git tag v0.1.1
-git push origin v0.1.1
+# 例如把四个 package.json 的 version 从 0.1.1 改成 0.1.2
+git tag v0.1.2
+git push origin main v0.1.2
 ```
 
-`.github/workflows/publish.yml` 会在 `v*` tag 或手动 `workflow_dispatch` 时运行：
+`.github/workflows/publish.yml` 在 `v*` tag 或手动 `workflow_dispatch` 时运行：
 
 1. checkout；
 2. 安装 pnpm 11.20.0 与 Node 24；
 3. `pnpm install --frozen-lockfile`；
-4. 构建并运行测试；
-5. `npm publish --provenance --access public`。
+4. `pnpm run build`；
+5. `pnpm run test`；
+6. `node scripts/release-npm.mjs publish --provenance`：
+   - 检查四包版本一致和 tag 匹配；
+   - 打包并验证所有 tarball；
+   - 按 core → schema → codegen → cli 顺序用 `npm publish <tarball> --provenance --access public` 发布；
+   - npm 通过 GitHub OIDC 换取短时发布 token。
 
-Workflow 只有 `contents: read` 和 `id-token: write` 权限，**没有 `NPM_TOKEN`**。发布使用 GitHub OIDC 换来的短时 npm token，并带 provenance。
+Workflow 只有 `contents: read` 和 `id-token: write` 权限，**没有 `NPM_TOKEN`**。
 
-## GitHub Actions 费用
+## 当前等待的下一步
 
-仓库是公开的，workflow 只用标准 `ubuntu-latest` runner；按 GitHub 当前文档，公开仓库的标准 runner 免费且不限量。Workflow 只在 tag 或手动触发时运行，不在普通 push 上运行。仍建议在 Billing 里设置一个低金额、达到即停止的预算作为保险。
+1. 用户找回 npm 账号 2FA 并完成 `npm login` / `npm whoami`；
+2. 按“首次发布”顺序发布四个 `0.1.0` 包；
+3. 在四个包上分别配置 Trusted Publisher；
+4. 四包一起升到 `0.1.1`，推 `v0.1.1` tag 验证 OIDC + provenance 自动发布。
+
+不要在本机执行第 2 步之前推任何 `v*` tag。
 
 参考：
 
 - <https://docs.npmjs.com/trusted-publishers>
 - <https://docs.npmjs.com/cli/v11/commands/npm-trust>
-- <https://docs.github.com/en/actions/reference/runners/github-hosted-runners>
-
-## 当前等待的下一步
-
-1. 你在本机执行 `npm login` 并确认 `npm whoami` 成功（不要把密码或 OTP 发出来）；
-2. 之后本地 `npm publish --access public` 首次发布、npmjs.com 配置 Trusted Publisher；
-3. 提升版本并推 tag，让 Actions 完成带 provenance 的自动发布。
+- <https://docs.npmjs.com/cli/v11/commands/npm-publish>

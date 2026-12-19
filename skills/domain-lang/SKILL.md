@@ -63,9 +63,9 @@ pnpm --filter domain-lang-codegen exec tsx src/cli.ts check --schema ../compiler
 pnpm --filter domain-lang-codegen exec tsx src/cli.ts gen --schema ../compiler/examples/order-flow-codefirst.ts --out ../../tmp/codefirst-out --target typescript
 ```
 
-`pnpm typecheck` and `pnpm test` use Turborepo (the root scripts filter to the
-compiler package). `pnpm grammar:generate` regenerates the Tree-sitter parser.
-`pnpm build` builds core, schema and compiler. See `docs/CODE-FIRST.md` for the
+`pnpm typecheck` and `pnpm test` use Turborepo across the workspace.
+`pnpm grammar:generate` regenerates the Tree-sitter parser.
+`pnpm build` builds core, schema, codegen and compiler. See `docs/CODE-FIRST.md` for the
 code-first builder API; `docs/IR-SPEC.md` describes the shared IR. The CLI
 package also exposes programmatic exports (`analyzeProgram`,
 `generateTypeScript`).
@@ -101,8 +101,10 @@ package also exposes programmatic exports (`analyzeProgram`,
 - Keep semantic rules in core only; the incremental analyzer must call the
   same `validateModule`/`analyzeModuleReferences` helpers as full analysis.
 - `src/language/incremental-project-analysis.ts` is the module-level incremental
-  analyzer used by the LSP. A changed module invalidates its transitive import
-  dependents (old and new import graphs); unrelated modules reuse state.
+  analyzer used by the LSP. A changed module invalidates its transitive
+  dependents using the union of old and new dependency edges: imports plus
+  direct `targetId` references (so code-first nested references invalidate too);
+  unrelated modules reuse state.
 - `src/language/workspace-analysis.ts` owns the per-LSP shared cache.
 - Boundary directories come from workspace-root `domain.config.json`; without
   it the first child directory is the boundary.
@@ -149,5 +151,10 @@ CLI, custom generators and strict compilation of the checked-in example.
   `docs/NPM-PUBLISHING.md` for the one-time first publish and trusted-publisher
   setup. Standard GitHub-hosted runners are free/unlimited on public
   repositories; set a stop-usage budget as a guard.
+- The npm publish order is `domain-lang-core` → `domain-lang-schema` →
+  `domain-lang-codegen` → `domain-lang-cli`, all at the same version.
+  `node scripts/release-npm.mjs pack` validates tarballs without publishing;
+  `publish` is reserved for the release workflow. Four separate Trusted
+  Publisher configurations are required.
 - Do not claim semantic diagnostics, hover or go-to-definition from the Zed
   grammar extension. Those belong to the LSP path.

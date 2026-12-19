@@ -18,8 +18,7 @@ const Order = model("Order", {
 type Order = Infer<typeof Order>;
 ```
 
-The repository example imports `domain-lang-schema`; the workspace package is
-currently private.
+The repository example imports `domain-lang-schema`.
 
 ## Builders
 

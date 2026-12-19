@@ -105,13 +105,14 @@ node packages/codegen/dist/cli.js gen `
   --out generated --target typescript
 ```
 
-### npm toolchain package
+### npm toolchain packages
 
-The compiler package in `packages/compiler` is prepared for npm as
-`domain-lang-cli` (CLI bins `domain-lang` and `domain-lang-lsp`). Its first
-publish is still pending the account login; the GitHub Actions workflow
-`.github/workflows/publish.yml` publishes later versions via npm Trusted
-Publishing without an `NPM_TOKEN`. See
+Four packages are prepared for npm: `domain-lang-core`, `domain-lang-schema`,
+`domain-lang-codegen` and `domain-lang-cli` (CLI bins `domain-lang` and
+`domain-lang-lsp`). Their first publish is still pending the account login.
+`node scripts/release-npm.mjs pack` builds and validates all four tarballs;
+the GitHub Actions workflow `.github/workflows/publish.yml` publishes them in
+dependency order via npm Trusted Publishing without an `NPM_TOKEN`. See
 [docs/NPM-PUBLISHING.md](docs/NPM-PUBLISHING.md) for the one-time first
 publish and trusted-publisher setup.
 

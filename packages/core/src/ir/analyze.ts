@@ -1,5 +1,5 @@
 import { posix } from "node:path";
-import { isTypeDeclarationIR } from "./types.js";
+import { isTypeDeclarationIR, modulePathFromSymbolId } from "./types.js";
 import type {
   DeclarationIR,
   DomainModuleIR,
@@ -67,7 +67,8 @@ export interface ModuleAnalysisState {
   readonly diagnostics: SpikeDiagnostic[];
   readonly resolvedTypes: Map<TypeExpressionIR, TypeResolution>;
   readonly refs: TypeExpressionIR[];
-  readonly importTargets: Set<string>;
+  /** Module paths this module depends on: imports plus direct targetId references. */
+  readonly dependencyTargets: Set<string>;
 }
 
 export const BUILTIN_TYPES = new Set([
@@ -180,6 +181,43 @@ export function operationReferences(service: DeclarationIR): TypeExpressionIR[] 
   ]);
 }
 
+function addTargetDependencies(
+  expression: TypeExpressionIR,
+  dependencies: Set<string>
+): void {
+  if (expression.targetId) {
+    const targetModule = modulePathFromSymbolId(expression.targetId);
+    if (targetModule) {
+      dependencies.add(normalizeProjectPath(targetModule));
+    }
+  }
+  for (const argument of expression.args) {
+    addTargetDependencies(argument, dependencies);
+  }
+}
+
+/**
+ * Dependency module paths used by incremental invalidation. The Langium
+ * frontend records dependencies as explicit imports, while code-first IR can
+ * reference declarations directly through targetId without an import list;
+ * both forms must produce invalidation edges.
+ */
+export function collectModuleDependencies(module: DomainModuleIR): Set<string> {
+  const filePath = normalizeProjectPath(module.path);
+  const dependencies = new Set(
+    module.imports.map(importNode => resolveImportPath(filePath, importNode.from))
+  );
+  for (const declaration of module.declarations) {
+    const references = declaration.kind === "service"
+      ? operationReferences(declaration)
+      : declarationTargets(declaration);
+    for (const reference of references) {
+      addTargetDependencies(reference, dependencies);
+    }
+  }
+  return dependencies;
+}
+
 export function createModuleState(ir: DomainModuleIR): ModuleAnalysisState {
   const diagnostics: SpikeDiagnostic[] = [];
   const filePath = normalizeProjectPath(ir.path);
@@ -241,11 +279,7 @@ export function createModuleState(ir: DomainModuleIR): ModuleAnalysisState {
     diagnostics,
     resolvedTypes: new Map(),
     refs: [],
-    importTargets: new Set(
-      ir.imports.map(importNode =>
-        resolveImportPath(filePath, importNode.from)
-      )
-    ),
+    dependencyTargets: collectModuleDependencies(ir),
   };
 }
 

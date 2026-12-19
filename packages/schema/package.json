@@ -1,11 +1,25 @@
 {
   "name": "domain-lang-schema",
   "version": "0.1.0",
-  "private": true,
   "license": "MIT",
   "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
   "description": "TypeScript code-first builder for domain-lang models",
   "files": ["dist"],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hlangjian/domain-lang.git",
+    "directory": "packages/schema"
+  },
+  "homepage": "https://github.com/hlangjian/domain-lang#readme",
+  "bugs": {
+    "url": "https://github.com/hlangjian/domain-lang/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

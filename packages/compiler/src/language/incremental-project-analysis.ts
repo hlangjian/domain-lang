@@ -3,9 +3,9 @@ import {
   analyzeModuleReferences,
   bindModuleImports,
   buildProjectAnalysis,
+  collectModuleDependencies,
   createModuleState,
   normalizeProjectPath,
-  resolveImportPath,
   validateModule,
   type ModuleAnalysisState,
   type ProjectAnalysis,
@@ -31,10 +31,11 @@ interface IncrementalState extends ModuleAnalysisState {
 /**
  * Incremental semantic analysis over the neutral IR.
  *
- * A change to module A invalidates A and its transitive importers, using the
- * union of the old and new import graph. Unchanged ModuleAnalysisState objects
- * are reused. Local validation rules come from ir/analyze.ts, the same
- * functions used by the full analyzer; only graph invalidation is incremental.
+ * A change to module A invalidates A and its transitive dependents, using the
+ * union of the old and new dependency graph (imports plus direct targetId
+ * references). Unchanged ModuleAnalysisState objects are reused. Local
+ * validation rules come from ir/analyze.ts, the same functions used by the
+ * full analyzer; only graph invalidation is incremental.
  */
 export class IncrementalProjectAnalyzer {
   private states = new Map<string, IncrementalState>();
@@ -57,7 +58,7 @@ export class IncrementalProjectAnalyzer {
 
     const previousStates = this.states;
     const seeds = new Set<string>();
-    const nextImportTargets = new Map<string, Set<string>>();
+    const nextDependencyTargets = new Map<string, Set<string>>();
 
     for (const [path, source] of byPath) {
       const previous = previousStates.get(path);
@@ -69,13 +70,9 @@ export class IncrementalProjectAnalyzer {
       ) {
         seeds.add(path);
       }
-      nextImportTargets.set(
+      nextDependencyTargets.set(
         path,
-        new Set(
-          source.module.imports.map(importNode =>
-            resolveImportPath(path, importNode.from)
-          )
-        )
+        collectModuleDependencies({ ...source.module, path })
       );
     }
     for (const path of previousStates.keys()) {
@@ -96,9 +93,9 @@ export class IncrementalProjectAnalyzer {
       }
     };
     for (const [path, state] of previousStates) {
-      addEdges(path, state.importTargets);
+      addEdges(path, state.dependencyTargets);
     }
-    for (const [path, targets] of nextImportTargets) {
+    for (const [path, targets] of nextDependencyTargets) {
       addEdges(path, targets);
     }
 

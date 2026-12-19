@@ -168,6 +168,12 @@ export function symbolId(modulePath: string, name: string): SymbolId {
   return `${modulePath}#${name}`;
 }
 
+/** Extract the module part of a symbol id created by {@link symbolId}. */
+export function modulePathFromSymbolId(id: SymbolId): string | undefined {
+  const separator = id.lastIndexOf("#");
+  return separator === -1 ? undefined : id.slice(0, separator);
+}
+
 export function isTypeDeclarationIR(
   declaration: DeclarationIR
 ): declaration is TypeDeclarationIR {
