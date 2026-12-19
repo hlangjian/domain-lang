@@ -1,6 +1,6 @@
 ---
 name: domain-lang
-description: Work on the domain-lang TypeScript-first repository: schema builders, Domain IR/analyzer, TypeScript generator, OpenAPI 3.2 generator, codegen CLI, incremental analysis, tests and npm release scripts.
+description: Work on the domain-lang TypeScript-first repository: schema builders, Domain IR/analyzer, TypeScript generator, OpenAPI 3.2 generator, codegen CLI, incremental analysis, tests and release scripts.
 ---
 
 # domain-lang agent guide
@@ -9,19 +9,23 @@ Work from the repository root.
 
 ## Repository map
 
-- `packages/core/` — `domain-lang-core`: Domain IR, analyzer, incremental
-  analyzer, TypeScript generator, OpenAPI 3.2 generator, CLI loader helpers.
-- `packages/schema/` — `domain-lang-schema`: TypeScript code-first builders
-  (`model`, `enumeration`, `union`, `typeAlias`, `service`, `endpoint`, `api`,
-  ...) and `Infer` types.
-- `packages/codegen/` — `domain-lang-codegen`: Langium-free CLI and API entry
-  point; depends only on core + schema. Tests and examples live here.
-- `docs/` — code-first and OpenAPI notes.
+- `packages/codegen/` — the single package `domain-lang-codegen`.
+  - `src/schema/` — TypeScript builders (`model`, `enumeration`, `union`,
+    `typeAlias`, `service`, `endpoint`, `api`, ...) and `Infer`
+  - `src/core/` — Domain IR, analyzer, incremental analyzer, TypeScript
+    generator, OpenAPI 3.2 generator
+  - `src/cli.ts` — `domain-lang-codegen` CLI
+  - `test/` — all tests; `examples/` — TS examples and generated OpenAPI
+- `docs/` — code-first and OpenAPI notes and publishing.
 - `scripts/` — npm release checks.
 
-domain-lang is **TypeScript builder first**. The `.domain` Langium DSL,
-LSP, parser, tree-sitter and Zed extension were removed. Do not reintroduce a
-second text syntax unless explicitly asked.
+domain-lang is **TypeScript builder first**. There is no `.domain` DSL, LSP,
+parser, tree-sitter or Zed extension. Do not reintroduce a second text syntax
+unless explicitly asked.
+
+The package has **no runtime dependencies**. All builders, analyzer and
+generators are exported from its root; do not reintroduce separate
+`domain-lang-core` / `domain-lang-schema` packages.
 
 ## Commands
 
@@ -42,38 +46,39 @@ node packages/codegen/dist/cli.js gen --schema packages/codegen/examples/order-f
 node packages/codegen/dist/cli.js openapi --schema packages/codegen/examples/order-api.ts --out generated-openapi --api-version 0.1.0
 ```
 
-Package graph: `domain-lang-core` → `domain-lang-schema` → `domain-lang-codegen`,
-with codegen also depending directly on core. No Langium dependency exists.
+Turbo `typecheck` depends on `build` so examples can self-import the package
+name `domain-lang-codegen` and resolve `dist` types. `test` depends on
+`typecheck`.
 
 ## Builder/API invariants
 
 - Builder declarations become IR and must pass `analyzeProgram(analysis)`.
-- TS builder type references and endpoint refs use direct `targetId`s.
+- TS builder type refs and endpoint refs use direct `targetId`s.
 - `endpoint.request.path` names must exactly match `{name}` placeholders in
   `endpoint.path`.
 - `optional(schema)` means optional query/header parameter; otherwise required.
 - `request.contentType` and `request.body` must be given together.
 - endpoints are attached to modules; `api` references endpoint builder objects
   and can span modules.
+- `generateTypeScript` / `generateOpenApi32` are pure functions returning files;
+  the CLI only adds file writing.
 - `generateOpenApi32` throws for shapes it cannot faithfully map (same-status
   response branches with different headers, mixed body/no-body, `Accept` /
   `Authorization` header params). Don't weaken this silently.
 - Shared diagnostics codes retain their `DSL*` prefix for compatibility.
-- Keep semantic rules in core; full and incremental analyzers share
-  `validateModule` / `analyzeModuleReferences`.
+- Keep semantic rules shared by full and incremental analysis.
 
 ## Edit and verification workflow
 
-1. Edit builder/core/codegen code and tests under `packages/codegen/test/`.
+1. Edit `packages/codegen/src` and tests under `packages/codegen/test/`.
 2. If examples or the OpenAPI generator change, run `pnpm generate:api-openapi`.
 3. Run `pnpm build` and `pnpm check`.
-4. Keep docs (`README.md`, `docs/CODE-FIRST.md`,
-   `docs/OPENAPI-3.2-EXPERIMENT.md`) accurate; no `.domain`/Langium claims.
+4. Keep `README.md`, `docs/CODE-FIRST.md`, `docs/OPENAPI-3.2-EXPERIMENT.md`
+   accurate; no `.domain`/Langium claims and no references to removed packages.
 5. Clean `node_modules`, `dist`, `tmp`, `.turbo` when finishing a task.
 
 ## Current limitations / backlog
 
-- TS builder-first; no separate text syntax.
 - Runtime validation/Zod adapter and example/default/schema constraints not done.
 - OpenAPI: streaming (`itemSchema` via content-type), security primitives
   (openid-connect, api-key), cookie params, response-description removal,
@@ -81,8 +86,8 @@ with codegen also depending directly on core. No Langium dependency exists.
 
 ## Releases
 
-Three packages (`domain-lang-core`, `domain-lang-schema`,
-`domain-lang-codegen`) share one version. `node scripts/release-npm.mjs pack`
-validates tarballs without publishing; `publish` is reserved for the release
-workflow. Read `docs/NPM-PUBLISHING.md`. Do not publish or change npm auth
-without explicit user approval.
+Only `domain-lang-codegen` is published; it shares one version and has no runtime
+dependencies. `node scripts/release-npm.mjs pack` validates the tarball without
+publishing; `publish` is reserved for the release workflow. Read
+`docs/NPM-PUBLISHING.md`. Do not publish or change npm auth without explicit
+user approval.

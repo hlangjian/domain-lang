@@ -34,10 +34,6 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --maxWorkers=1"
   },
-  "dependencies": {
-    "domain-lang-core": "workspace:*",
-    "domain-lang-schema": "workspace:*"
-  },
   "devDependencies": {
     "@scalar/openapi-parser": "0.29.38",
     "@types/node": "^24.0.0",

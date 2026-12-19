@@ -14,7 +14,7 @@ import {
   typeAlias,
   union,
   variant,
-} from "domain-lang-schema";
+} from "domain-lang-codegen";
 
 // pricing
 const Currency = enumeration("Currency", ["CNY", "USD"]);

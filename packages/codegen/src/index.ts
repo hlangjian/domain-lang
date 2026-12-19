@@ -1,8 +1,8 @@
 /**
  * TypeScript code-first surface.
  *
- * Re-exports the schema builders (domain-lang-schema) and IR/analyzer/
- * generator (domain-lang-core).
+ * The single public package: builders, Domain IR, analyzer, incremental
+ * analysis, TypeScript generator and OpenAPI generator are all exported here.
  */
-export * from "domain-lang-schema";
-export * from "domain-lang-core";
+export * from "./schema/index.js";
+export * from "./core/index.js";

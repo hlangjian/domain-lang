@@ -11,7 +11,7 @@ import {
   validateGeneratorFiles,
   type GeneratedFile,
   type SpikeDiagnostic,
-} from "domain-lang-core";
+} from "./core/index.js";
 
 interface CliIO {
   stdout: (text: string) => void;

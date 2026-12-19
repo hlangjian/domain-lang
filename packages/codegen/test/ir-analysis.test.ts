@@ -129,7 +129,7 @@ describe("IR-driven analysis and generation", () => {
   });
 
   it("keeps core IR analyzer and generators free of parser/editor dependencies", () => {
-    const coreRoot = resolve("../core/src");
+    const coreRoot = resolve("src/core");
     const irFiles = readdirSync(resolve(coreRoot, "ir")).filter(file => file.endsWith(".ts"));
     for (const file of irFiles) {
       const source = readFileSync(resolve(coreRoot, "ir", file), "utf8");
@@ -139,7 +139,7 @@ describe("IR-driven analysis and generation", () => {
     const generator = readFileSync(resolve(coreRoot, "generators/typescript.ts"), "utf8");
     expect(generator).not.toMatch(/from ["']langium(?:\/[^"']*)?["']/);
     expect(generator).not.toContain("language/generated/ast");
-    const corePackage = JSON.parse(readFileSync(resolve("../core/package.json"), "utf8"));
+    const corePackage = JSON.parse(readFileSync(resolve("package.json"), "utf8"));
     expect(Object.keys(corePackage.dependencies ?? {})).not.toContain("langium");
   });
 });

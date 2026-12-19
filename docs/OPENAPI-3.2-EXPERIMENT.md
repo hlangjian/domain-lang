@@ -1,7 +1,7 @@
 # OpenAPI 3.2 generation
 
 `generateOpenApi32(analysis, { apiVersion? })` in
-`packages/core/src/api/openapi32.ts` turns the TS builder's `api` declarations
+`packages/codegen/src/core/api/openapi32.ts` turns the TS builder's `api` declarations
 into OpenAPI 3.2 documents. The CLI exposes it as:
 
 ```powershell

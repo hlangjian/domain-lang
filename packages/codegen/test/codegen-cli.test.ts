@@ -27,14 +27,11 @@ function capture() {
 
 const schema = resolve("examples/order-flow.ts");
 
-describe("Langium-free code-first CLI/API", () => {
-  it("depends only on core and schema", () => {
+describe("single-package code-first CLI/API", () => {
+  it("ships builders, analyzer and generators without runtime dependencies", () => {
     const pkg = JSON.parse(readFileSync(resolve("package.json"), "utf8"));
-    expect(Object.keys(pkg.dependencies).sort()).toEqual([
-      "domain-lang-core",
-      "domain-lang-schema",
-    ]);
-    expect(JSON.stringify(pkg.dependencies)).not.toContain("langium");
+    expect(Object.keys(pkg.dependencies ?? {})).toEqual([]);
+    expect(JSON.stringify(pkg.dependencies ?? {})).not.toContain("langium");
   });
 
   it("checks a TypeScript schema and emits JSON diagnostics", async () => {
@@ -48,7 +45,7 @@ describe("Langium-free code-first CLI/API", () => {
     expect(result.summary.modules).toBe(3);
   });
 
-  it("generates the same files as the Langium frontend using only schema+core", async () => {
+  it("generates TypeScript files from a pure TypeScript schema", async () => {
     const outDir = mkdtempSync(join(tmpdir(), "domain-codegen-"));
     try {
       const output = capture();

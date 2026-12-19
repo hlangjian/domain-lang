@@ -3,7 +3,9 @@
 TypeScript code-first CLI and API for
 [domain-lang](https://github.com/hlangjian/domain-lang).
 
-It depends only on `domain-lang-core` and `domain-lang-schema`.
+It is the single installable package: builders, analyzer, TypeScript
+generator, OpenAPI 3.2 generator and CLI are all included. There are no
+separate core/schema packages and no runtime dependencies.
 
 ## CLI
 
@@ -20,8 +22,8 @@ declaration.
 
 ## API
 
-The package re-exports the builder, analyzer, TypeScript generator and OpenAPI
-generator:
+The package exports the builder, analyzer, TypeScript generator and OpenAPI
+generator from the same root entry point:
 
 ```ts
 import {

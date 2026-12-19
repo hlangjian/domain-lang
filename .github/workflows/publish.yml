@@ -36,8 +36,7 @@ jobs:
       - run: pnpm run test
 
       # pnpm pack rewrites workspace:* specs. Publishing starts only after all
-      # three tarballs are packed and validated, in dependency order:
-      # core -> schema -> codegen.
+      # the single package tarball is packed and validated before publish.
       # npm exchanges the GitHub OIDC token for a short-lived publish token.
       # No NPM_TOKEN secret is stored in this repository.
       - run: node scripts/release-npm.mjs publish --provenance

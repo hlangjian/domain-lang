@@ -18,7 +18,7 @@ import {
   type TypeExpressionIR,
   type TypeReferenceContext,
   type UnionVariantIR,
-} from "domain-lang-core";
+} from "../core/index.js";
 
 declare const schemaOutput: unique symbol;
 
