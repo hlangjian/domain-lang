@@ -15,6 +15,8 @@ Use this guide whenever you read or modify files in this repository or write
 - `packages/schema/` — package `domain-lang-schema`: TypeScript code-first
   builder (`model`, `enumeration`, `union`, `typeAlias`, `service`, ...) and
   `Infer` types.
+- `packages/codegen/` — package `domain-lang-codegen`: Langium-free code-first
+  CLI/API; depends only on core + schema.
 - `packages/compiler/` — package `domain-lang-cli`: Langium grammar, AST→IR
   adapter, CLI, LSP and formatters.
 - `tree-sitter-domain/` — Tree-sitter grammar used only for editor syntax
@@ -52,6 +54,13 @@ pnpm --dir packages/compiler exec tsx src/cli.ts gen `
   --out examples/order-flow/generated --target typescript
 pnpm --dir packages/compiler exec tsx src/cli.ts gen `
   --schema examples/order-flow-codefirst.ts --out generated --target typescript
+```
+
+For code-first work use the Langium-free package instead:
+
+```powershell
+pnpm --filter domain-lang-codegen exec tsx src/cli.ts check --schema ../compiler/examples/order-flow-codefirst.ts --json
+pnpm --filter domain-lang-codegen exec tsx src/cli.ts gen --schema ../compiler/examples/order-flow-codefirst.ts --out ../../tmp/codefirst-out --target typescript
 ```
 
 `pnpm typecheck` and `pnpm test` use Turborepo (the root scripts filter to the

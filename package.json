@@ -11,7 +11,7 @@
     "cli": "pnpm --filter domain-lang-cli cli",
     "lsp": "pnpm --filter domain-lang-cli lsp",
     "typecheck": "turbo run typecheck",
-    "test": "turbo run test --filter=domain-lang-cli",
+    "test": "turbo run test",
     "check:example": "turbo run check:example --filter=domain-lang-cli",
     "fmt:example": "turbo run fmt:example --filter=domain-lang-cli",
     "check:format:example": "turbo run check:format:example --filter=domain-lang-cli",

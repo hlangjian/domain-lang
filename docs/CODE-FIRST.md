@@ -1,8 +1,9 @@
 # TypeScript code-first frontend
 
-`packages/schema` is the code-first alternative to `.domain` files. It produces
-the same `DomainProgramIR` as the Langium adapter, so validation, boundary
-visibility and TypeScript generation are shared.
+`packages/codegen` (package `domain-lang-codegen`) is the Langium-free
+code-first CLI/API. It depends only on `domain-lang-schema` and
+`domain-lang-core`; the generated IR feeds the same analyzer and generator as
+`.domain` files.
 
 ```ts
 import {
@@ -17,8 +18,8 @@ const Order = model("Order", {
 type Order = Infer<typeof Order>;
 ```
 
-(In this repository's example, import from `../../schema/src/index.js`; the
-workspace package is `domain-lang-schema` and is currently private.)
+The repository example imports `domain-lang-schema`; the workspace package is
+currently private.
 
 ## Builders
 
@@ -42,10 +43,10 @@ with `Infer<typeof Schema>`. `optional` produces an optional property in
 ## CLI
 
 ```powershell
-pnpm --dir packages/compiler exec tsx src/cli.ts gen `
-  --schema examples/order-flow-codefirst.ts `
-  --out generated `
-  --target typescript
+pnpm build
+node packages/codegen/dist/cli.js gen `
+  --schema packages/compiler/examples/order-flow-codefirst.ts `
+  --out generated --target typescript
 ```
 
 The schema module default-exports a `DomainProgramIR` from `defineProgram`.
@@ -56,16 +57,26 @@ and visibility checks are still performed by the shared analyzer.
 ## Programmatic API
 
 ```ts
-import { analyzeProgram, generateTypeScript } from "domain-lang-cli";
-import { defineProgram } from "domain-lang-schema";
+import {
+  analyzeProgram, defineProgram, generateTypeScript,
+} from "domain-lang-codegen";
 
 const analysis = analyzeProgram(defineProgram(modules));
 const files = generateTypeScript(analysis);
 ```
 
-`domain-lang-core` exposes the Langium-neutral IR, analyzer and generator.
-`domain-lang-cli` depends on it and adds the Langium frontend, CLI, LSP and
-compatibility exports. `domain-lang-schema` depends only on `domain-lang-core`.
+Package graph:
+
+```text
+domain-lang-core          (IR + analyzer + generator)
+  ├─ domain-lang-schema   (builder + Infer)
+  │    └─ domain-lang-codegen (CLI + API)
+  └─ domain-lang-cli      (Langium frontend + .domain CLI + LSP)
+```
+
+`domain-lang-codegen` has no Langium dependency. The existing
+`domain-lang-cli --schema` convenience entry remains for compatibility, but
+the standalone `domain-lang-codegen` CLI is the dependency-light route.
 
 ## Not in scope yet
 

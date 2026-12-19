@@ -13,6 +13,7 @@ This is a pnpm workspace managed with Turborepo:
 ```text
 packages/core/           Langium-neutral IR, analyzer, generated-file contract (domain-lang-core)
 packages/schema/         TypeScript code-first builder and Infer (domain-lang-schema)
+packages/codegen/        Langium-free code-first CLI/API (domain-lang-codegen)
 packages/compiler/       Langium frontend, CLI, LSP and tests (package domain-lang-cli)
 tree-sitter-domain/      Tree-sitter grammar for syntax highlighting
 editors/zed/             grammar-only Zed extension
@@ -60,8 +61,9 @@ Implemented and tested:
   code-first builder (`domain-lang-schema` in this repo). The builder is a
   Zod-like API with `Infer` and emits the same IR; see
   [docs/CODE-FIRST.md](docs/CODE-FIRST.md).
-- CLI: `check`, `fmt [--check]`, and `gen` (also accepts `--schema model.ts`
-  for TypeScript code-first models; JSON output supported).
+- CLI: `check`, `fmt [--check]`, and `gen` for `.domain` projects; the separate
+  `domain-lang-codegen` package provides `check`/`gen --schema model.ts`
+  without depending on Langium.
 - Example `packages/compiler/examples/order-flow` with two boundaries, generated TypeScript,
   hand-written consumer code, and compile-time negative tests.
 
@@ -93,11 +95,14 @@ pnpm generate:example
 pnpm typecheck:example
 ```
 
-Generate directly from a TypeScript model without a `.domain` file:
+Generate directly from a TypeScript model with the Langium-free codegen
+package:
 
 ```powershell
-pnpm --dir packages/compiler exec tsx src/cli.ts gen `
-  --schema examples/order-flow-codefirst.ts --out generated --target typescript
+pnpm build
+node packages/codegen/dist/cli.js gen `
+  --schema packages/compiler/examples/order-flow-codefirst.ts `
+  --out generated --target typescript
 ```
 
 ### npm toolchain package

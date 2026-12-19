@@ -59,6 +59,7 @@
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "domain-lang-schema": "workspace:*",
     "langium-cli": "4.5.0",
     "tsx": "^4.23.16",
     "typescript": "^5.9.0",
