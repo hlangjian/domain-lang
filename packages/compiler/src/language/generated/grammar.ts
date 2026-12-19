@@ -1295,6 +1295,14 @@ export const DomainGrammar = (): Grammar => loadedDomainGrammar ?? (loadedDomain
           {
             "$type": "Keyword",
             "value": "OPTIONS"
+          },
+          {
+            "$type": "Keyword",
+            "value": "TRACE"
+          },
+          {
+            "$type": "Keyword",
+            "value": "QUERY"
           }
         ]
       },

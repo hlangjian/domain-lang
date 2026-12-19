@@ -4,6 +4,7 @@ import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import { generateTypeScript } from "./generators/typescript.js";
+import { generateOpenApi32 } from "./generators/openapi32.js";
 import { loadProject } from "./project/load-project.js";
 import { loadSchemaProgram } from "./project/load-schema.js";
 import { formatLoadedProject } from "./project/format-project.js";
@@ -42,6 +43,7 @@ function usage(): string {
     "  domain-lang gen --config domain.config.json --out generated [--target typescript] [--json]",
     "  domain-lang gen --config domain.config.json --out generated --generator my-generator.ts [--json]",
     "  domain-lang gen --schema model.ts --out generated [--target typescript] [--json]",
+    "  domain-lang openapi --config domain.config.json --out openapi [--api-version 0.1.0] [--json]",
   ].join("\n");
 }
 
@@ -65,6 +67,7 @@ export async function runCli(argv: string[], io: CliIO = defaultIO): Promise<num
         generator: { type: "string" },
         json: { type: "boolean", default: false },
         check: { type: "boolean", default: false },
+        "api-version": { type: "string" },
       },
     });
   } catch (error) {
@@ -223,6 +226,57 @@ export async function runCli(argv: string[], io: CliIO = defaultIO): Promise<num
       io.stdout(`Formatted ${changed.length} of ${formatted.length} domain files`);
     }
     return check && changed.length > 0 ? 1 : 0;
+  }
+
+  if (command === "openapi") {
+    const outDir = parsed.values.out ? String(parsed.values.out) : undefined;
+    if (!outDir) {
+      io.stderr("Missing required option --out");
+      return 2;
+    }
+    if (diagnostics.length > 0) {
+      if (json) {
+        io.stdout(JSON.stringify({ ok: false, diagnostics }, null, 2));
+      } else {
+        printDiagnostics(diagnostics, io);
+      }
+      return 1;
+    }
+    const apiVersion = parsed.values["api-version"]
+      ? String(parsed.values["api-version"])
+      : undefined;
+    let files: GeneratedFile[];
+    try {
+      files = generateOpenApi32(analysis, { apiVersion });
+    } catch (error) {
+      io.stderr(error instanceof Error ? error.message : String(error));
+      return 2;
+    }
+    if (files.length === 0) {
+      io.stderr("No api declarations found in the project");
+      return 1;
+    }
+    const absoluteOut = resolve(outDir);
+    rmSync(absoluteOut, { recursive: true, force: true });
+    for (const file of files) {
+      const destination = resolve(absoluteOut, file.path);
+      if (!destination.startsWith(absoluteOut)) {
+        throw new Error(`Generator attempted to write outside output directory: ${file.path}`);
+      }
+      mkdirSync(dirname(destination), { recursive: true });
+      writeFileSync(destination, file.content, "utf8");
+    }
+    if (json) {
+      io.stdout(JSON.stringify({
+        ok: true,
+        outDir: absoluteOut,
+        generator: "openapi3.2",
+        files: files.map(file => ({ path: file.path, bytes: Buffer.byteLength(file.content) })),
+      }, null, 2));
+    } else {
+      io.stdout(`Generated ${files.length} OpenAPI 3.2 documents in ${absoluteOut}`);
+    }
+    return 0;
   }
 
   io.stderr(`Unknown command: ${command}`);

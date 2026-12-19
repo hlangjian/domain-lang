@@ -114,6 +114,11 @@ package also exposes programmatic exports (`analyzeProgram`,
   `docs/API-EXPERIMENT.md` documents the syntax and validation codes.
   `.api` files are parsed by the same language service and can be loaded beside
   `.domain` files; `pnpm check:api-example` checks `examples/api-flow`.
+  `domain-lang openapi --config ... --out ...` generates OpenAPI 3.2;
+  `pnpm generate:api-openapi` regenerates the checked-in example. The generator
+  currently throws for shapes it cannot represent faithfully (same-status
+  different response headers, `Accept`/`Authorization` header params, duplicate
+  api names); findings are in `docs/OPENAPI-3.2-EXPERIMENT.md`.
 - Custom generators export a `DomainGenerator` from
   `src/codegen-sdk.ts` and load with `gen --generator file.ts`.
   Returned paths are relative to the output directory; never touch the

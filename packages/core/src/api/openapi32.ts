@@ -1,0 +1,524 @@
+import type { GeneratedFile } from "../codegen-sdk.js";
+import {
+  declarationTargets,
+  endpointTypeReferences,
+  resolveEndpointReference,
+  type EndpointInfo,
+  type ModuleInfo,
+  type ProjectAnalysis,
+  type SymbolInfo,
+} from "../ir/analyze.js";
+import type {
+  ApiIR,
+  EndpointIR,
+  EndpointRequestIR,
+  EndpointResponseIR,
+  HeaderFieldIR,
+  ModelDeclarationIR,
+  TypeDeclarationIR,
+  TypeExpressionIR,
+} from "../ir/types.js";
+
+export interface OpenApi32Options {
+  /** `info.version`; the language does not yet model API versions. */
+  readonly apiVersion?: string;
+}
+
+export interface OpenApi32Document {
+  readonly [key: string]: unknown;
+  readonly openapi: "3.2.0";
+  readonly info: {
+    readonly title: string;
+    readonly version: string;
+    readonly description?: string;
+  };
+  readonly paths: Record<string, Record<string, unknown>>;
+  readonly components: {
+    readonly schemas: Record<string, unknown>;
+  };
+}
+
+export interface GeneratedOpenApi32File extends GeneratedFile {
+  readonly apiName: string;
+  readonly document: OpenApi32Document;
+}
+
+export class OpenApi32GenerationError extends Error {
+  override readonly name = "OpenApi32GenerationError";
+}
+
+const SCALAR_SCHEMAS: Record<string, Record<string, unknown>> = {
+  bool: { type: "boolean" },
+  string: { type: "string" },
+  bytes: { type: "string", format: "byte" },
+  int: { type: "integer", format: "int32" },
+  long: { type: "integer", format: "int64" },
+  decimal: { type: "string", format: "decimal" },
+  uuid: { type: "string", format: "uuid" },
+  date: { type: "string", format: "date" },
+  time: { type: "string", format: "time" },
+  datetime: { type: "string", format: "date-time" },
+  instant: { type: "string", format: "date-time" },
+  duration: { type: "string", format: "duration" },
+};
+
+function schemaKeyFor(symbol: SymbolInfo, allSymbols: readonly SymbolInfo[]): string {
+  const sameName = allSymbols.filter(candidate => candidate.name === symbol.name);
+  if (sameName.length === 1) {
+    return symbol.name;
+  }
+  const moduleName = symbol.module.path
+    .replace(/\.(?:domain|api)$/, "")
+    .replace(/[^A-Za-z0-9._-]+/g, ".");
+  return `${moduleName}.${symbol.name}`;
+}
+
+function buildSchemaKeys(
+  symbols: readonly SymbolInfo[]
+): Map<string, string> {
+  const keys = new Map<string, string>();
+  const used = new Set<string>();
+  for (const symbol of symbols) {
+    let key = schemaKeyFor(symbol, symbols);
+    let suffix = 2;
+    while (used.has(key)) {
+      key = `${schemaKeyFor(symbol, symbols)}_${suffix++}`;
+    }
+    used.add(key);
+    keys.set(symbol.id, key);
+  }
+  return keys;
+}
+
+function collectReachableSymbols(
+  analysis: ProjectAnalysis,
+  endpoints: readonly EndpointInfo[]
+): SymbolInfo[] {
+  const symbols = new Map<string, SymbolInfo>();
+  const queue: SymbolInfo[] = [];
+  const visit = (expression: TypeExpressionIR): void => {
+    const resolution = analysis.resolvedTypes.get(expression);
+    if (resolution?.kind === "symbol" && !symbols.has(resolution.symbol.id)) {
+      symbols.set(resolution.symbol.id, resolution.symbol);
+      queue.push(resolution.symbol);
+    }
+    for (const argument of expression.args) {
+      visit(argument);
+    }
+  };
+  for (const endpoint of endpoints) {
+    for (const reference of endpointTypeReferences(endpoint.declaration)) {
+      visit(reference);
+    }
+  }
+  while (queue.length > 0) {
+    const symbol = queue.pop()!;
+    for (const reference of declarationTargets(symbol.declaration)) {
+      visit(reference);
+    }
+  }
+  return [...symbols.values()].sort((a, b) => a.id.localeCompare(b.id));
+}
+
+function optionalInner(
+  reference: TypeExpressionIR,
+  analysis: ProjectAnalysis
+): TypeExpressionIR | undefined {
+  const resolution = analysis.resolvedTypes.get(reference);
+  return resolution?.kind === "builtin" &&
+    resolution.name === "optional" &&
+    reference.args.length === 1
+    ? reference.args[0]
+    : undefined;
+}
+
+function schemaForType(
+  reference: TypeExpressionIR,
+  analysis: ProjectAnalysis,
+  schemaKeys: Map<string, string>
+): Record<string, unknown> {
+  const resolution = analysis.resolvedTypes.get(reference);
+  if (!resolution) {
+    throw new OpenApi32GenerationError(
+      `Cannot generate OpenAPI: unresolved type '${reference.name}'`
+    );
+  }
+  if (resolution.kind === "symbol") {
+    const key = schemaKeys.get(resolution.symbol.id);
+    if (!key) {
+      throw new OpenApi32GenerationError(
+        `Cannot generate OpenAPI: missing schema for '${resolution.symbol.name}'`
+      );
+    }
+    return { $ref: `#/components/schemas/${key}` };
+  }
+  const scalar = SCALAR_SCHEMAS[resolution.name];
+  if (scalar) {
+    return { ...scalar };
+  }
+  if (resolution.name === "list" && reference.args.length === 1) {
+    return {
+      type: "array",
+      items: schemaForType(reference.args[0], analysis, schemaKeys),
+    };
+  }
+  if (resolution.name === "map" && reference.args.length === 2) {
+    return {
+      type: "object",
+      additionalProperties: schemaForType(reference.args[1], analysis, schemaKeys),
+    };
+  }
+  if (resolution.name === "optional" && reference.args.length === 1) {
+    return schemaForType(reference.args[0], analysis, schemaKeys);
+  }
+  throw new OpenApi32GenerationError(
+    `Cannot generate OpenAPI schema for built-in type '${resolution.name}'`
+  );
+}
+
+function withDescription(
+  schema: Record<string, unknown>,
+  description: string | undefined
+): Record<string, unknown> {
+  return description ? { ...schema, description } : schema;
+}
+
+function objectSchema(
+  declaration: ModelDeclarationIR | Extract<TypeDeclarationIR, { kind: "error" }> | Extract<TypeDeclarationIR, { kind: "event" }>,
+  analysis: ProjectAnalysis,
+  schemaKeys: Map<string, string>
+): Record<string, unknown> {
+  const properties: Record<string, unknown> = {};
+  const required: string[] = [];
+  for (const field of declaration.fields) {
+    const inner = optionalInner(field.type, analysis);
+    properties[field.name] = withDescription(
+      schemaForType(inner ?? field.type, analysis, schemaKeys),
+      field.description
+    );
+    if (!inner) {
+      required.push(field.name);
+    }
+  }
+  const schema: Record<string, unknown> = { type: "object", properties };
+  if (required.length > 0) {
+    schema.required = required;
+  }
+  return withDescription(schema, declaration.description);
+}
+
+function symbolSchema(
+  symbol: SymbolInfo,
+  analysis: ProjectAnalysis,
+  schemaKeys: Map<string, string>
+): Record<string, unknown> {
+  const declaration = symbol.declaration;
+  switch (declaration.kind) {
+    case "model":
+    case "error":
+    case "event":
+      return objectSchema(declaration, analysis, schemaKeys);
+    case "enum": {
+      const schema: Record<string, unknown> = {
+        type: "string",
+        enum: declaration.members.map(member => member.name),
+      };
+      return withDescription(schema, declaration.description);
+    }
+    case "union": {
+      const branches = declaration.variants.map(variant => {
+        const properties: Record<string, unknown> = {
+          kind: { const: variant.name, type: "string" },
+        };
+        const required = ["kind"];
+        if (variant.payload) {
+          properties.value = schemaForType(variant.payload, analysis, schemaKeys);
+          required.push("value");
+        }
+        const branch: Record<string, unknown> = {
+          type: "object",
+          properties,
+          required,
+          additionalProperties: false,
+        };
+        return withDescription(branch, variant.description);
+      });
+      return withDescription({ oneOf: branches }, declaration.description);
+    }
+    case "typeAlias":
+      return withDescription(
+        schemaForType(declaration.target, analysis, schemaKeys),
+        declaration.description
+      );
+  }
+}
+
+function buildParameterSchema(
+  reference: TypeExpressionIR,
+  analysis: ProjectAnalysis,
+  schemaKeys: Map<string, string>
+): Record<string, unknown> {
+  return schemaForType(reference, analysis, schemaKeys);
+}
+
+function buildHeaders(
+  headers: readonly HeaderFieldIR[],
+  analysis: ProjectAnalysis,
+  schemaKeys: Map<string, string>
+): Record<string, unknown> | undefined {
+  if (headers.length === 0) {
+    return undefined;
+  }
+  const result: Record<string, unknown> = {};
+  for (const header of headers) {
+    const value: Record<string, unknown> = {
+      required: header.required,
+      schema: schemaForType(header.type, analysis, schemaKeys),
+    };
+    if (header.description) {
+      value.description = header.description;
+    }
+    result[header.name] = value;
+  }
+  return result;
+}
+
+function buildRequestBody(
+  request: EndpointRequestIR,
+  analysis: ProjectAnalysis,
+  schemaKeys: Map<string, string>
+): Record<string, unknown> | undefined {
+  if (!request.body) {
+    return undefined;
+  }
+  if (!request.contentType) {
+    throw new OpenApi32GenerationError(
+      "Cannot generate OpenAPI: request body has no content-type"
+    );
+  }
+  return {
+    required: true,
+    content: {
+      [request.contentType.trim()]: {
+        schema: schemaForType(request.body, analysis, schemaKeys),
+      },
+    },
+  };
+}
+
+function responseDescription(responses: readonly EndpointResponseIR[]): string {
+  if (responses.length === 1) {
+    return responses[0].description ?? responses[0].name;
+  }
+  return responses
+    .map(response =>
+      response.description ? `${response.name}: ${response.description}` : response.name
+    )
+    .join("\n\n");
+}
+
+function buildResponses(
+  responses: readonly EndpointResponseIR[],
+  analysis: ProjectAnalysis,
+  schemaKeys: Map<string, string>,
+  endpointName: string
+): Record<string, unknown> {
+  if (responses.length === 0) {
+    throw new OpenApi32GenerationError(
+      `Cannot generate OpenAPI: endpoint '${endpointName}' has no responses`
+    );
+  }
+  const grouped = new Map<number, EndpointResponseIR[]>();
+  for (const response of responses) {
+    const group = grouped.get(response.statusCode) ?? [];
+    group.push(response);
+    grouped.set(response.statusCode, group);
+  }
+  const result: Record<string, unknown> = {};
+  for (const [statusCode, group] of grouped) {
+    const first = group[0];
+    const headers = buildHeaders(first.headers, analysis, schemaKeys);
+    const headerJson = JSON.stringify(headers ?? {});
+    const firstHasBody = first.body !== undefined;
+    const content: Record<string, unknown> = {};
+    for (const response of group) {
+      if ((response.body !== undefined) !== firstHasBody) {
+        throw new OpenApi32GenerationError(
+          `Cannot generate OpenAPI: endpoint '${endpointName}' has same-status responses with mixed body presence (status ${statusCode})`
+        );
+      }
+      if (JSON.stringify(buildHeaders(response.headers, analysis, schemaKeys) ?? {}) !== headerJson) {
+        throw new OpenApi32GenerationError(
+          `Cannot generate OpenAPI: endpoint '${endpointName}' has same-status responses with different headers (status ${statusCode}); OpenAPI has one header map per response`
+        );
+      }
+      if (!response.contentType || !response.body) {
+        continue;
+      }
+      content[response.contentType.trim()] = {
+        schema: schemaForType(response.body, analysis, schemaKeys),
+      };
+    }
+    const responseObject: Record<string, unknown> = {
+      description: responseDescription(group),
+    };
+    if (headers) {
+      responseObject.headers = headers;
+    }
+    if (Object.keys(content).length > 0) {
+      responseObject.content = content;
+    }
+    result[String(statusCode)] = responseObject;
+  }
+  return result;
+}
+
+function buildOperation(
+  endpoint: EndpointIR,
+  operationId: string,
+  analysis: ProjectAnalysis,
+  schemaKeys: Map<string, string>
+): Record<string, unknown> {
+  const parameters: Record<string, unknown>[] = [];
+  for (const parameter of endpoint.request.path) {
+    parameters.push({
+      name: parameter.name,
+      in: "path",
+      required: true,
+      schema: buildParameterSchema(parameter.type, analysis, schemaKeys),
+    });
+  }
+  for (const parameter of endpoint.request.query) {
+    parameters.push({
+      name: parameter.name,
+      in: "query",
+      required: parameter.required,
+      schema: buildParameterSchema(parameter.type, analysis, schemaKeys),
+    });
+  }
+  for (const header of endpoint.request.headers) {
+    const lower = header.name.toLowerCase();
+    if (lower === "accept" || lower === "authorization") {
+      throw new OpenApi32GenerationError(
+        `Cannot generate OpenAPI: header parameter '${header.name}' is ignored by OpenAPI; model content negotiation or security separately`
+      );
+    }
+    const parameter: Record<string, unknown> = {
+      name: header.name,
+      in: "header",
+      required: header.required,
+      schema: schemaForType(header.type, analysis, schemaKeys),
+    };
+    if (header.description) {
+      parameter.description = header.description;
+    }
+    parameters.push(parameter);
+  }
+  const operation: Record<string, unknown> = { operationId };
+  if (endpoint.description) {
+    operation.description = endpoint.description;
+  }
+  if (parameters.length > 0) {
+    operation.parameters = parameters;
+  }
+  const requestBody = buildRequestBody(endpoint.request, analysis, schemaKeys);
+  if (requestBody) {
+    operation.requestBody = requestBody;
+  }
+  operation.responses = buildResponses(endpoint.responses, analysis, schemaKeys, endpoint.name);
+  return operation;
+}
+
+function generateDocumentForApi(
+  analysis: ProjectAnalysis,
+  moduleInfo: ModuleInfo,
+  api: ApiIR,
+  options: OpenApi32Options
+): OpenApi32Document {
+  const endpoints: EndpointInfo[] = [];
+  for (const reference of api.endpointRefs) {
+    const endpoint = resolveEndpointReference(moduleInfo, reference.name);
+    if (!endpoint) {
+      throw new OpenApi32GenerationError(
+        `Cannot generate OpenAPI: unresolved endpoint '${reference.name}' in api '${api.name}'`
+      );
+    }
+    endpoints.push(endpoint);
+  }
+  const symbols = collectReachableSymbols(analysis, endpoints);
+  const schemaKeys = buildSchemaKeys(symbols);
+  const schemas: Record<string, unknown> = {};
+  for (const symbol of symbols) {
+    schemas[schemaKeys.get(symbol.id)!] = symbolSchema(symbol, analysis, schemaKeys);
+  }
+  const nameCounts = new Map<string, number>();
+  for (const endpoint of endpoints) {
+    nameCounts.set(endpoint.name, (nameCounts.get(endpoint.name) ?? 0) + 1);
+  }
+  const paths: Record<string, Record<string, unknown>> = {};
+  for (const endpoint of endpoints) {
+    const declaration = endpoint.declaration;
+    const pathItem = paths[declaration.path] ?? (paths[declaration.path] = {});
+    const method = declaration.method.toLowerCase();
+    const baseOperationId = (nameCounts.get(endpoint.name) ?? 0) > 1
+      ? endpoint.module.path
+          .replace(/\.(?:domain|api)$/, "")
+          .replace(/[^A-Za-z0-9._-]+/g, ".")
+          .concat(".", endpoint.name)
+      : endpoint.name;
+    if (method in pathItem) {
+      throw new OpenApi32GenerationError(
+        `Cannot generate OpenAPI: duplicate operation ${declaration.method} ${declaration.path}`
+      );
+    }
+    pathItem[method] = buildOperation(declaration, baseOperationId, analysis, schemaKeys);
+  }
+  const info: OpenApi32Document["info"] = {
+    title: api.name,
+    version: options.apiVersion ?? "0.1.0",
+    ...(api.description ? { description: api.description } : {}),
+  };
+  return {
+    openapi: "3.2.0",
+    info,
+    paths,
+    components: { schemas },
+  };
+}
+
+/**
+ * Generate one OpenAPI 3.2 document per top-level `api` declaration.
+ *
+ * The document is JSON encoded with two-space indentation. This experiment
+ * intentionally covers a strict subset of the OAS and throws
+ * OpenApi32GenerationError for shapes OpenAPI cannot represent faithfully.
+ */
+export function generateOpenApi32(
+  analysis: ProjectAnalysis,
+  options: OpenApi32Options = {}
+): GeneratedOpenApi32File[] {
+  const apis: { api: ApiIR; module: ModuleInfo }[] = [];
+  for (const moduleInfo of analysis.modules.values()) {
+    for (const api of moduleInfo.ir.apis ?? []) {
+      apis.push({ api, module: moduleInfo });
+    }
+  }
+  const names = new Set<string>();
+  const files: GeneratedOpenApi32File[] = [];
+  for (const { api, module } of apis) {
+    if (names.has(api.name)) {
+      throw new OpenApi32GenerationError(
+        `Cannot generate OpenAPI: api name '${api.name}' is declared in multiple modules`
+      );
+    }
+    names.add(api.name);
+    const document = generateDocumentForApi(analysis, module, api, options);
+    files.push({
+      apiName: api.name,
+      path: `${api.name}.openapi.json`,
+      content: `${JSON.stringify(document, null, 2)}\n`,
+      document,
+    });
+  }
+  return files;
+}

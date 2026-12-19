@@ -33,6 +33,10 @@
       "cache": false,
       "outputs": ["examples/order-flow/generated/**"]
     },
+    "generate:api-openapi": {
+      "cache": false,
+      "outputs": ["examples/api-flow/openapi/**"]
+    },
     "typecheck:example": {
       "dependsOn": ["generate:example"],
       "outputs": []

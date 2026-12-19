@@ -184,10 +184,22 @@ pnpm --dir packages/compiler exec tsx src/cli.ts check --config examples/api-flo
 
 或 `pnpm check:api-example`。
 
+## OpenAPI 3.2 生成实验
+
+`packages/core/src/api/openapi32.ts` 可以从 ProjectAnalysis 中的 api 生成
+OpenAPI 3.2 文档，CLI 用法：
+
+```powershell
+domain-lang openapi --config domain.config.json --out openapi --api-version 0.1.0
+```
+
+仓库内示例可用 `pnpm generate:api-openapi` 重新生成，输出在
+`packages/compiler/examples/api-flow/openapi/OrderApi.openapi.json`。
+详细结果和发现的模型缺口见 [OPENAPI-3.2-EXPERIMENT.md](OPENAPI-3.2-EXPERIMENT.md)。
+
 ## 本次实验的边界
 
-- 没有 API code generator / OpenAPI 导出，只完成语法、AST→IR、语义校验、
-  cross-reference 和示例。
+- 已有实验性的 OpenAPI 3.2 文档生成器（见上）；还没有服务端/客户端代码生成器。
 - `.api` 和 `.domain` 共享同一语言/parser/LSP language id（`domain`），
   不是独立语言服务；Tree-sitter/Zed 目前只注册 `.domain` 扩展名。
 - 没有 `stream<T>`、认证、base path、tag 等。

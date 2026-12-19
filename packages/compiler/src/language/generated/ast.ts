@@ -34,6 +34,8 @@ export type DomainKeywordNames =
     | "PATCH"
     | "POST"
     | "PUT"
+    | "QUERY"
+    | "TRACE"
     | "api"
     | "as"
     | "body"
@@ -247,10 +249,10 @@ export function isHeaderName(item: unknown): item is HeaderName {
     return (typeof item === 'string' && (/'[^'\r\n]*'|"[^"\r\n]*"/.test(item) || /[_a-zA-Z][\w_]*/.test(item)));
 }
 
-export type HttpMethod = 'DELETE' | 'GET' | 'HEAD' | 'OPTIONS' | 'PATCH' | 'POST' | 'PUT';
+export type HttpMethod = 'DELETE' | 'GET' | 'HEAD' | 'OPTIONS' | 'PATCH' | 'POST' | 'PUT' | 'QUERY' | 'TRACE';
 
 export function isHttpMethod(item: unknown): item is HttpMethod {
-    return item === 'GET' || item === 'POST' || item === 'PUT' || item === 'PATCH' || item === 'DELETE' || item === 'HEAD' || item === 'OPTIONS';
+    return item === 'GET' || item === 'POST' || item === 'PUT' || item === 'PATCH' || item === 'DELETE' || item === 'HEAD' || item === 'OPTIONS' || item === 'TRACE' || item === 'QUERY';
 }
 
 export interface Import extends langium.AstNode {

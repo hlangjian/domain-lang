@@ -51,6 +51,7 @@
     "fmt:example": "tsx src/cli.ts fmt --config examples/order-flow/domain.config.json",
     "check:format:example": "tsx src/cli.ts fmt --config examples/order-flow/domain.config.json --check",
     "generate:example": "tsx src/cli.ts gen --config examples/order-flow/domain.config.json --out examples/order-flow/generated --target typescript",
+    "generate:api-openapi": "tsx src/cli.ts openapi --config examples/api-flow/domain.config.json --out examples/api-flow/openapi --api-version 0.1.0",
     "typecheck:example": "tsc -p examples/order-flow/tsconfig.json --pretty false"
   },
   "dependencies": {
@@ -59,6 +60,7 @@
     "vscode-languageserver": "11.0.2"
   },
   "devDependencies": {
+    "@scalar/openapi-parser": "0.29.38",
     "@types/node": "^24.0.0",
     "domain-lang-schema": "workspace:*",
     "langium-cli": "4.5.0",

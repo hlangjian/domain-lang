@@ -76,7 +76,7 @@ Parameter:
     name=ID ':' type=TypeRef;
 
 HttpMethod returns string:
-    'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
+    'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS' | 'TRACE' | 'QUERY';
 
 EndpointDecl:
     description=DESCRIPTION?

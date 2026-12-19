@@ -179,7 +179,9 @@ export type HttpMethod =
   | "PATCH"
   | "DELETE"
   | "HEAD"
-  | "OPTIONS";
+  | "OPTIONS"
+  | "TRACE"
+  | "QUERY";
 
 export interface HeaderFieldIR {
   readonly name: string;
