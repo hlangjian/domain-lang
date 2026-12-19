@@ -14,7 +14,10 @@ Use this guide whenever you read or modify files in this repository or write
   analyzer, incremental engine and TypeScript generator.
 - `packages/schema/` — package `domain-lang-schema`: TypeScript code-first
   builder (`model`, `enumeration`, `union`, `typeAlias`, `service`, ...) and
-  `Infer` types.
+  `Infer` types. Experimental API builders: `endpoint(...)`, `api(...)`, and
+  `defineModule({ endpoints, apis })`; they produce the same EndpointIR/ApiIR
+  as `.domain` and feed `generateOpenApi32`. TS builder is the primary surface
+  for API-layer features; DSL support follows after.
 - `packages/codegen/` — package `domain-lang-codegen`: Langium-free code-first
   CLI/API; depends only on core + schema.
 - `packages/compiler/` — package `domain-lang-cli`: Langium grammar, AST→IR

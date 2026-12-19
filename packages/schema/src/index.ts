@@ -1,12 +1,20 @@
 import {
   symbolId,
+  type ApiIR,
   type DeclarationIR,
   type DomainModuleIR,
   type DomainProgramIR,
+  type EndpointIR,
+  type EndpointRequestIR,
+  type EndpointResponseIR,
   type EnumMemberIR,
   type FieldIR,
+  type HeaderFieldIR,
+  type HttpMethod,
   type OperationIR,
   type ParameterIR,
+  type PathParameterIR,
+  type QueryParameterIR,
   type TypeExpressionIR,
   type TypeReferenceContext,
   type UnionVariantIR,
@@ -339,6 +347,57 @@ export function service<
   return { kind: "service", name, operations, description: options.description };
 }
 
+export interface EndpointRequestOptions {
+  /** Key is the path parameter name; use the same names as `{name}` in path. */
+  readonly path?: Record<string, Schema<any>>;
+  /** Use `optional(schema)` to mark an optional query parameter. */
+  readonly query?: Record<string, Schema<any>>;
+  /** Use `optional(schema)` to mark an optional request header. */
+  readonly headers?: Record<string, Schema<any>>;
+  readonly body?: Schema<any>;
+  readonly contentType?: string;
+}
+
+export interface EndpointResponseOptions {
+  readonly statusCode: number;
+  readonly contentType?: string;
+  readonly headers?: Record<string, Schema<any>>;
+  readonly body?: Schema<any>;
+  readonly description?: string;
+}
+
+export interface EndpointOptions {
+  readonly name: string;
+  readonly description?: string;
+  readonly method: HttpMethod;
+  readonly path: string;
+  readonly request?: EndpointRequestOptions;
+  readonly responses: Record<string, EndpointResponseOptions>;
+}
+
+export interface EndpointBuilder extends EndpointOptions {
+  readonly kind: "endpoint";
+}
+
+export function endpoint(options: EndpointOptions): EndpointBuilder {
+  return { kind: "endpoint", ...options };
+}
+
+export interface ApiOptions {
+  readonly name: string;
+  readonly description?: string;
+  /** Direct endpoint builder references; endpoints may live in different modules. */
+  readonly endpoints: readonly EndpointBuilder[];
+}
+
+export interface ApiBuilder extends ApiOptions {
+  readonly kind: "api";
+}
+
+export function api(options: ApiOptions): ApiBuilder {
+  return { kind: "api", ...options };
+}
+
 export type DeclarationBuilder =
   | TypeAliasSchema<any, any>
   | ModelSchema<any, any>
@@ -353,6 +412,8 @@ export interface ModuleDefinition {
   readonly name: string;
   readonly description?: string;
   readonly declarations: readonly DeclarationBuilder[];
+  readonly endpoints?: readonly EndpointBuilder[];
+  readonly apis?: readonly ApiBuilder[];
 }
 
 export interface ModuleBuilder extends ModuleDefinition {
@@ -488,6 +549,106 @@ function buildDeclaration(
   }
 }
 
+function splitOptionalSchema(schema: Schema<any>): {
+  type: Schema<any>;
+  required: boolean;
+} {
+  if (schema.kind === "optional") {
+    return { type: (schema as OptionalSchema<any>).item, required: false };
+  }
+  return { type: schema, required: true };
+}
+
+function buildHeaderFields(
+  headers: Record<string, Schema<any>> | undefined,
+  ids: Map<DeclarationBuilder, string>
+): HeaderFieldIR[] {
+  return Object.entries(headers ?? {}).map(([name, schema]) => {
+    const parameter = splitOptionalSchema(schema);
+    return {
+      name,
+      type: toTypeExpression(parameter.type, "apiHeader", ids),
+      required: parameter.required,
+    };
+  });
+}
+
+function buildEndpoint(
+  endpointBuilder: EndpointBuilder,
+  ids: Map<DeclarationBuilder, string>,
+  endpointIds: Map<EndpointBuilder, string>
+): EndpointIR {
+  const id = endpointIds.get(endpointBuilder);
+  if (!id) {
+    throw new Error(`Endpoint '${endpointBuilder.name}' is not declared in this program`);
+  }
+  const request = endpointBuilder.request ?? {};
+  const requestIR: EndpointRequestIR = {
+    path: Object.entries(request.path ?? {}).map(([name, schema]): PathParameterIR => ({
+      name,
+      type: toTypeExpression(schema, "apiPath", ids),
+    })),
+    query: Object.entries(request.query ?? {}).map(([name, schema]): QueryParameterIR => {
+      const parameter = splitOptionalSchema(schema);
+      return {
+        name,
+        type: toTypeExpression(parameter.type, "apiQuery", ids),
+        required: parameter.required,
+      };
+    }),
+    headers: buildHeaderFields(request.headers, ids),
+    ...(request.contentType !== undefined ? { contentType: request.contentType } : {}),
+    ...(request.body !== undefined
+      ? { body: toTypeExpression(request.body, "apiRequestBody", ids) }
+      : {}),
+  };
+  const responses: EndpointResponseIR[] = Object.entries(endpointBuilder.responses).map(
+    ([name, response]) => ({
+      name,
+      statusCode: response.statusCode,
+      ...(response.contentType !== undefined ? { contentType: response.contentType } : {}),
+      headers: buildHeaderFields(response.headers, ids),
+      ...(response.body !== undefined
+        ? { body: toTypeExpression(response.body, "apiResponseBody", ids) }
+        : {}),
+      ...(response.description !== undefined ? { description: response.description } : {}),
+    })
+  );
+  return {
+    id,
+    name: endpointBuilder.name,
+    ...(endpointBuilder.description !== undefined
+      ? { description: endpointBuilder.description }
+      : {}),
+    method: endpointBuilder.method,
+    path: endpointBuilder.path,
+    request: requestIR,
+    responses,
+  };
+}
+
+function buildApi(
+  apiBuilder: ApiBuilder,
+  modulePath: string,
+  endpointIds: Map<EndpointBuilder, string>
+): ApiIR {
+  const endpointRefs = apiBuilder.endpoints.map(endpointBuilder => {
+    const targetId = endpointIds.get(endpointBuilder);
+    if (!targetId) {
+      throw new Error(
+        `Api '${apiBuilder.name}' references endpoint '${endpointBuilder.name}' which is not declared in this program`
+      );
+    }
+    return { name: endpointBuilder.name, targetId };
+  });
+  return {
+    id: symbolId(modulePath, apiBuilder.name),
+    name: apiBuilder.name,
+    ...(apiBuilder.description !== undefined ? { description: apiBuilder.description } : {}),
+    endpointRefs,
+  };
+}
+
 /**
  * Convert code-first builder objects into the same Domain IR the Langium
  * frontend produces. Direct references use targetId instead of import names.
@@ -495,10 +656,14 @@ function buildDeclaration(
 export function defineProgram(modules: readonly ModuleBuilder[]): DomainProgramIR {
   const modulePaths = modules.map(module => `${module.boundary}/${module.name}.domain`);
   const ids = new Map<DeclarationBuilder, string>();
+  const endpointIds = new Map<EndpointBuilder, string>();
   modules.forEach((module, index) => {
     const path = modulePaths[index];
     for (const declaration of module.declarations) {
       ids.set(declaration, symbolId(path, declaration.name));
+    }
+    for (const endpointBuilder of module.endpoints ?? []) {
+      endpointIds.set(endpointBuilder, symbolId(path, endpointBuilder.name));
     }
   });
 
@@ -511,6 +676,12 @@ export function defineProgram(modules: readonly ModuleBuilder[]): DomainProgramI
       imports: [],
       declarations: module.declarations.map(declaration =>
         buildDeclaration(declaration, modulePaths[index], ids)
+      ),
+      endpoints: (module.endpoints ?? []).map(endpointBuilder =>
+        buildEndpoint(endpointBuilder, ids, endpointIds)
+      ),
+      apis: (module.apis ?? []).map(apiBuilder =>
+        buildApi(apiBuilder, modulePaths[index], endpointIds)
       ),
     })),
   };

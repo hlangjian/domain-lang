@@ -236,6 +236,8 @@ export interface EndpointIR {
 
 export interface EndpointReferenceIR {
   readonly name: string;
+  /** Direct endpoint target for code-first builders; Langium uses import lookup. */
+  readonly targetId?: SymbolId;
   readonly range?: SourceRange;
 }
 

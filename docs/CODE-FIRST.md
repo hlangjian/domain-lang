@@ -31,13 +31,78 @@ The repository example imports `domain-lang-schema`.
 - `union(name, { Variant: variant(payload?) })`
 - `list(item)`, `map(key, value)`, `optional(item)`, `lazy(() => schema)`
 - `service(name, { operationName: operation({ params, result, errors? }) })`
-- `defineModule({ boundary, name, declarations })`
+- `endpoint({ name, method, path, request?, responses, description? })`
+- `api({ name, endpoints, description? })`
+- `defineModule({ boundary, name, declarations, endpoints?, apis? })`
 - `defineProgram(modules)` returns `DomainProgramIR`
 
 Every builder returns a runtime descriptor and a TypeScript output type usable
 with `Infer<typeof Schema>`. `optional` produces an optional property in
 `Infer<Model>`. `union` produces a discriminated union with `kind` and optional
 `value`, matching the generated TypeScript.
+
+## Endpoint / API builders
+
+The TypeScript builder is the primary surface for the experimental API layer.
+`endpoint(...)` and `api(...)` produce the same `EndpointIR` / `ApiIR` that the
+Langium frontend produces, so analysis, validation and OpenAPI generation are
+shared.
+
+```ts
+import {
+  analyzeProgram, api, defineModule, defineProgram, endpoint, model, optional, scalar,
+} from "domain-lang-codegen";
+import { generateOpenApi32 } from "domain-lang-core";
+
+const Order = model("Order", { id: scalar("uuid") });
+const getOrder = endpoint({
+  name: "getOrder",
+  method: "GET",
+  path: "/orders/{orderId}",
+  request: {
+    path: { orderId: scalar("uuid") },
+    headers: { "Accept-Language": optional(scalar("string")) },
+  },
+  responses: {
+    Ok: {
+      statusCode: 200,
+      contentType: "application/json",
+      body: Order,
+    },
+  },
+});
+
+const OrderApi = api({ name: "OrderApi", endpoints: [getOrder] });
+const program = defineProgram([
+  defineModule({
+    boundary: "shop",
+    name: "order_api",
+    declarations: [Order],
+    endpoints: [getOrder],
+    apis: [OrderApi],
+  }),
+]);
+
+const analysis = analyzeProgram(program);
+const [openapi] = generateOpenApi32(analysis, { apiVersion: "0.1.0" });
+```
+
+Builder rules:
+
+- `request.path` is a record of named schema references matching `{name}` in `path`
+- `optional(schema)` marks a query parameter or request header as optional; a
+  plain schema is required
+- `request.contentType` + `request.body` are both required to generate a request body
+- response keys (for example `Ok`) become response branch names
+- endpoint objects can be created in one module and referenced by an `api` in
+  another; endpoint refs use direct `targetId` like domain type refs
+- paths, response status/media type checks and other API diagnostics come from
+  the same `analyzeProgram` as the `.domain` frontend
+- `generateOpenApi32` is also re-exported by `domain-lang-codegen`
+
+Only the data schema builders are fully supported so far; validation libraries
+(Zod etc.) and constraint metadata (`min`, `maxLength`, examples/defaults) are
+future work.
 
 ## CLI
 

@@ -262,6 +262,17 @@ export function collectModuleDependencies(module: DomainModuleIR): Set<string> {
       addTargetDependencies(reference, dependencies);
     }
   }
+  for (const api of module.apis ?? []) {
+    for (const reference of api.endpointRefs) {
+      if (!reference.targetId) {
+        continue;
+      }
+      const targetModule = modulePathFromSymbolId(reference.targetId);
+      if (targetModule) {
+        dependencies.add(normalizeProjectPath(targetModule));
+      }
+    }
+  }
   return dependencies;
 }
 
@@ -495,8 +506,13 @@ export function lookupEndpointUnqualified(
 
 export function resolveEndpointReference(
   module: ModuleInfo,
-  name: string
+  name: string,
+  targetId?: SymbolId,
+  endpointsById?: ReadonlyMap<SymbolId, EndpointInfo>
 ): EndpointInfo | undefined {
+  if (targetId) {
+    return endpointsById?.get(targetId);
+  }
   const segments = name.split(".");
   if (segments.length === 1) {
     return lookupEndpointUnqualified(module, segments[0]);
@@ -566,7 +582,10 @@ export function analyzeModuleReferences(
   }
 }
 
-export function validateModule(state: ModuleAnalysisState): void {
+export function validateModule(
+  state: ModuleAnalysisState,
+  endpointsById?: ReadonlyMap<SymbolId, EndpointInfo>
+): void {
   const { info, resolvedTypes, diagnostics } = state;
 
   const checkBuiltinUsage = (ref: TypeExpressionIR): void => {
@@ -1098,7 +1117,12 @@ export function validateModule(state: ModuleAnalysisState): void {
     const seenTargets = new Set<string>();
     const endpoints: EndpointInfo[] = [];
     for (const reference of api.endpointRefs) {
-      const target = resolveEndpointReference(info, reference.name);
+      const target = resolveEndpointReference(
+        info,
+        reference.name,
+        reference.targetId,
+        endpointsById
+      );
       if (!target) {
         diagnostics.push({
           code: "DSL6014",
@@ -1294,14 +1318,18 @@ export function analyzeProgram(program: DomainProgramIR): ProjectAnalysis {
     bindModuleImports(state, states);
   }
   const symbolsById = new Map<SymbolId, SymbolInfo>();
+  const endpointsById = new Map<SymbolId, EndpointInfo>();
   for (const state of states.values()) {
     for (const symbol of state.info.symbols.values()) {
       symbolsById.set(symbol.declaration.id, symbol);
     }
+    for (const endpoint of state.info.endpoints.values()) {
+      endpointsById.set(endpoint.id, endpoint);
+    }
   }
   for (const state of states.values()) {
     analyzeModuleReferences(state, symbolsById);
-    validateModule(state);
+    validateModule(state, endpointsById);
   }
   return buildProjectAnalysis(states);
 }

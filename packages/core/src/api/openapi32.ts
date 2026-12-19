@@ -435,9 +435,20 @@ function generateDocumentForApi(
   api: ApiIR,
   options: OpenApi32Options
 ): OpenApi32Document {
+  const endpointsById = new Map<string, EndpointInfo>();
+  for (const candidate of analysis.modules.values()) {
+    for (const endpoint of candidate.endpoints.values()) {
+      endpointsById.set(endpoint.id, endpoint);
+    }
+  }
   const endpoints: EndpointInfo[] = [];
   for (const reference of api.endpointRefs) {
-    const endpoint = resolveEndpointReference(moduleInfo, reference.name);
+    const endpoint = resolveEndpointReference(
+      moduleInfo,
+      reference.name,
+      reference.targetId,
+      endpointsById
+    );
     if (!endpoint) {
       throw new OpenApi32GenerationError(
         `Cannot generate OpenAPI: unresolved endpoint '${reference.name}' in api '${api.name}'`

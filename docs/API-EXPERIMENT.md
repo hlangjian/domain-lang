@@ -208,7 +208,9 @@ domain-lang openapi --config domain.config.json --out openapi --api-version 0.1.
 - 请求 body 暂按 JSON 语义处理；`Content-Type` 等传输控制 header 不允许在
   header 块中重声明。
 - 没有为新的 API 节点补充完整 formatter；现有 formatter 不会破坏它们。
-- code-first TypeScript builder 还没有 endpoint/api builder。
+- code-first TypeScript builder 已有 `endpoint(...)`、`api(...)`、
+  `defineModule({ endpoints, apis })`，与 `.domain` 共用 IR/分析与 OpenAPI
+  生成；详见 [CODE-FIRST.md](CODE-FIRST.md)。
 - 新增的 API 关键字（`endpoint`、`api`、`request`、`path`、`query`、
   `headers`、`responses`、`body` 等）会成为全局关键字，需要避免在旧模型里
   将其作为字段名使用。

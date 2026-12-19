@@ -7,6 +7,7 @@ import {
   createModuleState,
   normalizeProjectPath,
   validateModule,
+  type EndpointInfo,
   type ModuleAnalysisState,
   type ProjectAnalysis,
   type SpikeDiagnostic,
@@ -148,9 +149,13 @@ export class IncrementalProjectAnalyzer {
       });
     }
     const symbolsById = new Map<string, SymbolInfo>();
+    const endpointsById = new Map<string, EndpointInfo>();
     for (const state of nextStates.values()) {
       for (const symbol of state.info.symbols.values()) {
         symbolsById.set(symbol.declaration.id, symbol);
+      }
+      for (const endpoint of state.info.endpoints.values()) {
+        endpointsById.set(endpoint.id, endpoint);
       }
     }
     for (const path of dirty) {
@@ -160,7 +165,7 @@ export class IncrementalProjectAnalyzer {
       }
       bindModuleImports(state, nextStates);
       analyzeModuleReferences(state, symbolsById);
-      validateModule(state);
+      validateModule(state, endpointsById);
     }
 
     const analysis = buildProjectAnalysis(
