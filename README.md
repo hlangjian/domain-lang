@@ -62,6 +62,21 @@ pnpm test
 pnpm check
 ```
 
+## Install from GitHub
+
+Before the package is published to npm, another project can install the
+package straight from this repository's monorepo subdirectory:
+
+```powershell
+npm install "git+https://github.com/hlangjian/domain-lang.git#2cb2dbec9310d687fd9aa71694c2187c14ab7d62::path:packages/domain-lang"
+```
+
+The `path:` subdirectory part is required. The install runs the package's
+`prepare` script (`tsc -p tsconfig.build.json`) and needs Node.js >= 22.18.
+Pin a commit for reproducible installs; replace the hash with a newer commit
+when testing newer changes. npm rewrites the saved spec to the equivalent
+`github:hlangjian/domain-lang#<commit>::path:packages/domain-lang` form.
+
 ## Quick start
 
 Build and run the CLI from the repository:
