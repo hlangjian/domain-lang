@@ -59,18 +59,23 @@ name `domain-lang` and resolve `dist` types. `test` depends on
 - `defineModule.declarations` is an optional root list. `defineProgram` walks
   roots and endpoint schemas, auto-registers reachable declaration objects by
   object identity, and always rejects different objects with the same
-  module-level name. It never merges declarations by structural equality.
+  module-level name. An undeclared object reachable from multiple modules is
+  an ownership error independent of boundary order; explicit declaration
+  establishes ownership. Boundary export lists are not discovery roots.
+  It never merges declarations by structural equality.
 - `endpoint(path, options)` is path-first. `PathParameterNames<Path>` infers the
   exact `request.path` keys from a string-literal path; runtime checks remain for
   non-literal paths. `endpoint.request.path` must match the `{name}` placeholders.
 - `alias` is the builder name (`typeAlias` was renamed).
-- `optional(schema)` means optional query/header parameter; otherwise required.
+- `optional(schema)` means optional query/header/cookie parameter or optional
+  request body; otherwise required.
 - Metadata lives directly on constructors (`scalar("string", { description,
   constraints, ... })`, `optional(item, { ... })`, etc), not in a `withMetadata`
   wrapper. Nested metadata is stored on `TypeExpressionIR.metadata`.
 - `request.contentType` and `request.body` must be given together.
-- endpoints are attached to modules; `api` references endpoint builder objects
-  and can span modules.
+- endpoints are attached to modules; `api` may reference endpoints across
+  modules inside its own boundary, but cross-boundary endpoint references are
+  rejected by `defineProgram` and diagnosed as `DSL6018` by the analyzer.
 - Boundary owns its modules and exports: `defineBoundary({ name, modules,
   exportedEvents, exportedApis })`; `defineModule` has no `boundary` field and
   `defineProgram(boundaries)` is the only top-level program input. `event(...)` has no `public` flag; models also have no
@@ -96,6 +101,11 @@ name `domain-lang` and resolve `dist` types. `test` depends on
 - `generateOpenApi32` throws for shapes it cannot faithfully map (same-status
   response branches with different headers, mixed body/no-body, `Accept` /
   `Authorization` header params). Don't weaken this silently.
+- OpenAPI supports `request.cookies`, optional request bodies via
+  `body: optional(...)`, `1XX`…`5XX` response ranges, and streaming
+  `itemSchema` (SSE uses a `data` contentMediaType/contentSchema envelope).
+  Numeric constraints on string-wire `long`/`decimal` stay IR-only and are not
+  emitted as non-applicable numeric JSON Schema keywords.
 - Shared diagnostics codes retain their `DSL*` prefix for compatibility.
 - Keep semantic rules shared by full and incremental analysis.
 
@@ -114,8 +124,7 @@ name `domain-lang` and resolve `dist` types. `test` depends on
 
 - Runtime validation / Zod generation is consumer-generator responsibility; core
   preserves metadata/constraints in IR.
-- OpenAPI: streaming (`itemSchema` via content-type), cookie params and
-  response-description removal remain not implemented. Generated-code wire
+- OpenAPI: response-description removal remains not implemented. Generated-code wire
   serialization choices (e.g. `Map` versus JSON object) belong to generators,
   not to core IR semantics.
 - `long` is a string in `Infer`, generated TypeScript and OpenAPI (format

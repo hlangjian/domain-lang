@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   analyzeProgram,
   api,
+  apiKeySecurity,
   defineBoundary,
   defineModule,
   defineProgram,
@@ -12,7 +13,9 @@ import {
   event,
   generateArchitectureReport,
   model,
+  openIdConnectSecurity,
   scalar,
+  securityFilter,
 } from "../src/index.js";
 import { runCli } from "../src/cli.js";
 import orderFlow from "../examples/order-flow.js";
@@ -71,6 +74,62 @@ describe("architecture report", () => {
     );
   });
 
+  it("sorts security filters and scopes in the report", () => {
+    const getProfile = endpoint("/profile", {
+      name: "getProfile",
+      method: "GET",
+      responses: { Ok: { statusCode: 204 } },
+    });
+    const ZAuth = apiKeySecurity({
+      name: "ZAuth",
+      in: "header",
+      parameterName: "X-Z",
+    });
+    const AAuth = apiKeySecurity({
+      name: "AAuth",
+      in: "header",
+      parameterName: "X-A",
+    });
+    const OidcAuth = openIdConnectSecurity({
+      name: "Oidc",
+      scopes: ["read", "write"] as const,
+    });
+    const ProfileApi = api({
+      name: "ProfileApi",
+      endpoints: [getProfile],
+      securityFilters: [
+        securityFilter(ZAuth, { endpoints: [getProfile] }),
+        securityFilter(OidcAuth, {
+          endpoints: [getProfile],
+          scopes: ["write", "read"],
+        }),
+        securityFilter(AAuth, { endpoints: [getProfile] }),
+      ],
+    });
+    const profile = defineModule({
+      name: "profile",
+      endpoints: [getProfile],
+      apis: [ProfileApi],
+    });
+    const report = generateArchitectureReport(
+      analyzeProgram(
+        defineProgram([
+          defineBoundary({
+            name: "account",
+            modules: [profile],
+            exportedApis: [ProfileApi],
+          }),
+        ])
+      )
+    ).report;
+    const filters = report.apis.find(apiReport => apiReport.name === "ProfileApi")!.securityFilters;
+    expect(filters.map(filter => filter.schemeName)).toEqual(["AAuth", "Oidc", "ZAuth"]);
+    expect(filters.find(filter => filter.schemeName === "Oidc")!.scopes).toEqual([
+      "read",
+      "write",
+    ]);
+  });
+
   it("reports boundary cycles, duplicate names, and unexported APIs as signals", () => {
     const AlphaModel = model("AlphaModel", { value: scalar("string") });
     const BetaModel = model("BetaModel", { value: scalar("string") });
@@ -115,12 +174,12 @@ describe("architecture report", () => {
     const report = generateArchitectureReport(
       analyzeProgram(defineProgram([AlphaBoundary, BetaBoundary, HiddenBoundary]))
     ).report;
-    expect(report.signals).toContainEqual(
-      expect.objectContaining({
-        kind: "boundary-cycle",
-        details: { boundaries: ["alpha", "beta"] },
-      })
-    );
+    const cycle = report.signals.find(signal => signal.kind === "boundary-cycle");
+    expect(cycle).toMatchObject({
+      kind: "boundary-cycle",
+      message: "Boundary dependency cycle involves: alpha, beta",
+      details: { boundaries: ["alpha", "beta"] },
+    });
     expect(report.signals).toContainEqual(
       expect.objectContaining({
         kind: "unexported-api",

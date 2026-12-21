@@ -16,6 +16,7 @@ import type {
   HeaderFieldIR,
   ModelDeclarationIR,
   MetadataIR,
+  SchemaConstraintsIR,
   SecurityFilterIR,
   SecuritySchemeIR,
   TypeDeclarationIR,
@@ -192,6 +193,50 @@ function schemaForType(
   return reference.metadata ? applyMetadata(schema, reference.metadata) : schema;
 }
 
+function constraintsForSchema(
+  schema: Record<string, unknown>,
+  constraints: SchemaConstraintsIR
+): SchemaConstraintsIR {
+  const type = schema.type;
+  if (type === "string") {
+    const { minLength, maxLength, pattern } = constraints;
+    return {
+      ...(minLength !== undefined ? { minLength } : {}),
+      ...(maxLength !== undefined ? { maxLength } : {}),
+      ...(pattern !== undefined ? { pattern } : {}),
+    };
+  }
+  if (type === "integer" || type === "number") {
+    const { minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf } = constraints;
+    return {
+      ...(minimum !== undefined ? { minimum } : {}),
+      ...(maximum !== undefined ? { maximum } : {}),
+      ...(exclusiveMinimum !== undefined ? { exclusiveMinimum } : {}),
+      ...(exclusiveMaximum !== undefined ? { exclusiveMaximum } : {}),
+      ...(multipleOf !== undefined ? { multipleOf } : {}),
+    };
+  }
+  if (type === "array") {
+    const { minItems, maxItems, uniqueItems } = constraints;
+    return {
+      ...(minItems !== undefined ? { minItems } : {}),
+      ...(maxItems !== undefined ? { maxItems } : {}),
+      ...(uniqueItems !== undefined ? { uniqueItems } : {}),
+    };
+  }
+  if (type === "object") {
+    const { minProperties, maxProperties } = constraints;
+    return {
+      ...(minProperties !== undefined ? { minProperties } : {}),
+      ...(maxProperties !== undefined ? { maxProperties } : {}),
+    };
+  }
+  if (type !== undefined) {
+    return {};
+  }
+  return constraints;
+}
+
 function applyMetadata(
   schema: Record<string, unknown>,
   metadata: MetadataIR
@@ -210,7 +255,7 @@ function applyMetadata(
     result.default = metadata.default;
   }
   if (metadata.constraints) {
-    Object.assign(result, metadata.constraints);
+    Object.assign(result, constraintsForSchema(result, metadata.constraints));
   }
   return result;
 }
@@ -380,6 +425,53 @@ function buildHeaders(
   return result;
 }
 
+const SEQUENTIAL_MEDIA_TYPES = new Set([
+  "application/jsonl",
+  "application/x-ndjson",
+  "application/json-seq",
+  "application/geo+json-seq",
+  "text/event-stream",
+  "multipart/mixed",
+]);
+
+function mediaTypeName(contentType: string): string {
+  return contentType.split(";", 1)[0].trim().toLowerCase();
+}
+
+function sseItemSchema(dataSchema: Record<string, unknown>): Record<string, unknown> {
+  return {
+    type: "object",
+    required: ["data"],
+    properties: {
+      data: {
+        type: "string",
+        contentMediaType: "application/json",
+        contentSchema: dataSchema,
+      },
+      event: { type: "string" },
+      id: { type: "string" },
+      retry: { type: "integer", minimum: 0 },
+    },
+  };
+}
+
+function buildMediaTypeObject(
+  contentType: string,
+  body: TypeExpressionIR,
+  analysis: ProjectAnalysis,
+  schemaKeys: Map<string, string>
+): Record<string, unknown> {
+  const mediaType = mediaTypeName(contentType);
+  const bodySchema = schemaForType(body, analysis, schemaKeys);
+  if (!SEQUENTIAL_MEDIA_TYPES.has(mediaType)) {
+    return { schema: bodySchema };
+  }
+  return {
+    itemSchema:
+      mediaType === "text/event-stream" ? sseItemSchema(bodySchema) : bodySchema,
+  };
+}
+
 function buildRequestBody(
   request: EndpointRequestIR,
   analysis: ProjectAnalysis,
@@ -393,12 +485,17 @@ function buildRequestBody(
       "Cannot generate OpenAPI: request body has no content-type"
     );
   }
+  const body = request.body;
+  const required = optionalInner(body, analysis) === undefined;
   return {
-    required: true,
+    required,
     content: {
-      [request.contentType.trim()]: {
-        schema: schemaForType(request.body, analysis, schemaKeys),
-      },
+      [request.contentType.trim()]: buildMediaTypeObject(
+        request.contentType,
+        body,
+        analysis,
+        schemaKeys
+      ),
     },
   };
 }
@@ -425,7 +522,7 @@ function buildResponses(
       `Cannot generate OpenAPI: endpoint '${endpointName}' has no responses`
     );
   }
-  const grouped = new Map<number, EndpointResponseIR[]>();
+  const grouped = new Map<EndpointResponseIR["statusCode"], EndpointResponseIR[]>();
   for (const response of responses) {
     const group = grouped.get(response.statusCode) ?? [];
     group.push(response);
@@ -452,9 +549,12 @@ function buildResponses(
       if (!response.contentType || !response.body) {
         continue;
       }
-      content[response.contentType.trim()] = {
-        schema: schemaForType(response.body, analysis, schemaKeys),
-      };
+      content[response.contentType.trim()] = buildMediaTypeObject(
+        response.contentType,
+        response.body,
+        analysis,
+        schemaKeys
+      );
     }
     const responseObject: Record<string, unknown> = {
       description: responseDescription(group),
@@ -522,6 +622,18 @@ function buildOperation(
     };
     if (header.description) {
       parameter.description = header.description;
+    }
+    parameters.push(parameter);
+  }
+  for (const cookie of endpoint.request.cookies ?? []) {
+    const parameter: Record<string, unknown> = {
+      name: cookie.name,
+      in: "cookie",
+      required: cookie.required,
+      schema: applyMetadata(schemaForType(cookie.type, analysis, schemaKeys), cookie),
+    };
+    if (cookie.description) {
+      parameter.description = cookie.description;
     }
     parameters.push(parameter);
   }

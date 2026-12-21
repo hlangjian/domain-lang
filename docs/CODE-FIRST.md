@@ -107,8 +107,14 @@ Identity is object identity, never structural equality:
   reference it from fields/variants instead of constructing it inline twice
 - an object that is explicitly declared in another module is treated as a
   reference, not auto-registered again
+- an undeclared object reachable from multiple modules is an ownership error
+  regardless of boundary order; declare one canonical object explicitly in one
+  module (or reorder cannot fix it)
 - `declarations` may be omitted for modules whose declarations are reachable
   from endpoints; a module with no roots produces no declarations
+- boundary `exportedEvents` / `exportedApis` are validation and exposure lists,
+  not discovery roots; an exported event must be explicit or reachable from a
+  module root first (otherwise `defineProgram` reports it as not declared)
 
 There is no hidden global registry: traversal uses local sets inside each
 `defineProgram` call. Recursive `lazy` schemas terminate because objects are
@@ -149,12 +155,17 @@ const Order = model(
 
 - string-like scalars: `minLength`, `maxLength`, `pattern`
 - int/long/decimal: `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`
+- list: `minItems`, `maxItems`, `uniqueItems`
+- map: `minProperties`, `maxProperties`
 
 Wire representation: `long` (like `decimal`) is a string in `Infer`, the built-in
 TypeScript generator and OpenAPI. `long` uses the semantic format `int64` and
 avoids lossy JSON numbers / non-JSON `bigint`; `int` remains a number.
-- list: `minItems`, `maxItems`, `uniqueItems`
-- map: `minProperties`, `maxProperties`
+
+Numeric constraints for `long` / `decimal` remain in IR as logical metadata,
+but the built-in OpenAPI generator does not emit numeric keywords onto their
+string schemas. Consumers that need numeric-range validation should implement it
+in their own generator/validator.
 
 `list` and `map` item/value schemas carry their own metadata. Nested metadata is
 kept on `TypeExpressionIR.metadata`, and the OpenAPI generator applies it at the
@@ -211,10 +222,17 @@ const [openapi] = generateOpenApi32(analysis, { apiVersion: "0.1.0" });
 Builder rules:
 
 - `request.path` schemas match the `{name}` placeholders in the path
-- `optional(schema)` marks an optional query/header parameter; otherwise required
+- `optional(schema)` marks an optional query/header/cookie parameter or optional
+  request body; otherwise it is required
+- `request.cookies` maps to OpenAPI `in: cookie` parameters
+- `statusCode` accepts `number` or `"1XX"` … `"5XX"` (OpenAPI status ranges)
+- sequential media types emit `itemSchema`; `text/event-stream` uses the SSE
+  envelope convention documented in OPENAPI-3.2-EXPERIMENT.md
 - `request.contentType` and `request.body` belong together
 - response keys (e.g. `Ok`) are branch names
-- endpoints can live in other modules; API endpoint refs use direct `targetId`
+- endpoints can live in other modules of the same boundary; cross-boundary
+  endpoint references are rejected by `defineProgram` and `analyzeProgram`
+- API endpoint refs use direct `targetId`
 - whole-program diagnostics come from `analyzeProgram`
 - generators are pure functions returning files; they do not write to disk
 

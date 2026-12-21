@@ -3,6 +3,7 @@ import {
   type AccessTokenExpectationIR,
   type ApiIR,
   type ApiKeySecuritySchemeIR,
+  type CookieParameterIR,
   type DeclarationIR,
   type DomainBoundaryIR,
   type DomainModuleIR,
@@ -23,6 +24,7 @@ import {
   type SchemaConstraintsIR,
   type SecurityFilterIR,
   type SecuritySchemeIR,
+  type StatusCode,
   type TypeExpressionIR,
   type TypeReferenceContext,
   type UnionVariantIR,
@@ -507,12 +509,14 @@ export interface EndpointRequestOptions {
   readonly query?: Record<string, Schema<any>>;
   /** Use `optional(schema)` to mark an optional request header. */
   readonly headers?: Record<string, Schema<any>>;
+  /** Use `optional(schema)` to mark an optional request cookie. */
+  readonly cookies?: Record<string, Schema<any>>;
   readonly body?: Schema<any>;
   readonly contentType?: string;
 }
 
 export interface EndpointResponseOptions extends SchemaMetadata {
-  readonly statusCode: number;
+  readonly statusCode: StatusCode;
   readonly contentType?: string;
   readonly headers?: Record<string, Schema<any>>;
   readonly body?: Schema<any>;
@@ -954,6 +958,15 @@ function buildEndpoint(
       };
     }),
     headers: buildHeaderFields(request.headers, ids),
+    cookies: Object.entries(request.cookies ?? {}).map(([name, schema]): CookieParameterIR => {
+      const parameter = splitOptionalSchema(schema);
+      return {
+        name,
+        type: toTypeExpression(parameter.type, "apiCookie", ids),
+        required: parameter.required,
+        ...metadataFromSchema(schema),
+      };
+    }),
     ...(request.contentType !== undefined ? { contentType: request.contentType } : {}),
     ...(request.body !== undefined
       ? { body: toTypeExpression(request.body, "apiRequestBody", ids) }
@@ -1101,7 +1114,7 @@ function endpointSchemas(endpoint: EndpointBuilder): Schema<any>[] {
   const result: Schema<any>[] = [];
   const request = endpoint.request;
   if (request) {
-    for (const group of [request.path, request.query, request.headers]) {
+    for (const group of [request.path, request.query, request.headers, request.cookies]) {
       if (group) result.push(...Object.values(group));
     }
     if (request.body) result.push(request.body);
@@ -1140,6 +1153,12 @@ export function defineProgram(boundaries: readonly BoundaryBuilder[]): DomainPro
   const moduleDeclarations: DeclarationBuilder[][] = moduleEntries.map(({ module }) => [
     ...(module.declarations ?? []),
   ]);
+  const endpointOwners = new Map<EndpointBuilder, number>();
+  moduleEntries.forEach((entry, moduleIndex) => {
+    for (const endpointBuilder of entry.module.endpoints ?? []) {
+      endpointOwners.set(endpointBuilder, moduleIndex);
+    }
+  });
 
   // Explicitly declared objects are owned by the module that listed them.
   const explicitOwners = new Map<DeclarationBuilder, number>();
@@ -1170,7 +1189,14 @@ export function defineProgram(boundaries: readonly BoundaryBuilder[]): DomainPro
       }
       const discoveredOwner = discoveredOwners.get(schema);
       if (discoveredOwner !== undefined) {
-        if (discoveredOwner !== moduleIndex || expanded.has(schema)) return;
+        if (discoveredOwner !== moduleIndex) {
+          const ownerPath = modulePaths[discoveredOwner].replace(/\.domain$/, "");
+          const currentPath = modulePaths[moduleIndex].replace(/\.domain$/, "");
+          throw new TypeError(
+            `defineProgram: declaration '${schema.name}' is reachable from multiple modules ('${ownerPath}' and '${currentPath}'); declare it explicitly in one module`
+          );
+        }
+        if (expanded.has(schema)) return;
       } else {
         discoveredOwners.set(schema, moduleIndex);
         moduleDeclarations[moduleIndex].push(schema);
@@ -1209,6 +1235,21 @@ export function defineProgram(boundaries: readonly BoundaryBuilder[]): DomainPro
     for (const declaration of moduleDeclarations[moduleIndex]) addName(declaration.name);
     for (const endpointBuilder of entry.module.endpoints ?? []) addName(endpointBuilder.name);
     for (const apiBuilder of entry.module.apis ?? []) addName(apiBuilder.name);
+  });
+
+  moduleEntries.forEach((entry, moduleIndex) => {
+    for (const apiBuilder of entry.module.apis ?? []) {
+      for (const endpointBuilder of apiBuilder.endpoints) {
+        const endpointOwner = endpointOwners.get(endpointBuilder);
+        if (endpointOwner === undefined) continue;
+        const endpointBoundary = moduleEntries[endpointOwner].boundary.name;
+        if (endpointBoundary !== entry.boundary.name) {
+          throw new TypeError(
+            `defineProgram: api '${apiBuilder.name}' in boundary '${entry.boundary.name}' references endpoint '${endpointBuilder.name}' from boundary '${endpointBoundary}'; an api may only reference endpoints in its own boundary`
+          );
+        }
+      }
+    }
   });
 
   const ids = new Map<DeclarationBuilder, string>();

@@ -17,9 +17,9 @@ import {
 describe("long scalar wire representation", () => {
   it("uses string in Infer, generated TypeScript and OpenAPI", async () => {
     const Ledger = model("Ledger", {
-      id: scalar("long"),
-      amount: scalar("decimal"),
-      quantity: scalar("int"),
+      id: scalar("long", { constraints: { minimum: 0, maximum: 100 } }),
+      amount: scalar("decimal", { constraints: { minimum: 0, multipleOf: 0.01 } }),
+      quantity: scalar("int", { constraints: { minimum: 0 } }),
     });
     const getLedger = endpoint("/ledger", {
       name: "getLedger",
@@ -69,13 +69,19 @@ describe("long scalar wire representation", () => {
     expect(typescript).not.toContain("bigint");
 
     const [generated] = generateOpenApi32(analysis);
-    expect(generated.document.components.schemas.Ledger).toMatchObject({
+    const ledgerSchema = generated.document.components.schemas.Ledger as Record<string, any>;
+    expect(ledgerSchema).toMatchObject({
       properties: {
         id: { type: "string", format: "int64" },
         amount: { type: "string", format: "decimal" },
         quantity: { type: "integer", format: "int32" },
       },
     });
+    expect(ledgerSchema.properties.id).not.toHaveProperty("minimum");
+    expect(ledgerSchema.properties.id).not.toHaveProperty("maximum");
+    expect(ledgerSchema.properties.amount).not.toHaveProperty("minimum");
+    expect(ledgerSchema.properties.amount).not.toHaveProperty("multipleOf");
+    expect(ledgerSchema.properties.quantity).toMatchObject({ minimum: 0 });
     expect((await validate(generated.document)).valid).toBe(true);
   });
 });

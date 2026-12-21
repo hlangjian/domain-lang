@@ -28,10 +28,11 @@ Specification: [OpenAPI Specification v3.2.0](https://spec.openapis.org/oas/v3.2
 | `request.path` | path parameters, always `required: true` |
 | `request.query` | query parameters; optional comes from `optional(...)` |
 | `request.headers` | header parameters |
-| `request.contentType` + `request.body` | `requestBody.content.<media type>.schema`, `required: true` |
-| response key + `statusCode` | Responses Object key |
+| `request.cookies` | `in: cookie` parameters; optional comes from `optional(...)` |
+| `request.contentType` + `request.body` | `requestBody.content.<media type>.schema` for complete bodies, `itemSchema` for sequential media types; `required` is true unless the body is `optional(...)` |
+| response key + `statusCode` | Responses Object key; `number` or `1XX` … `5XX` range |
 | response `headers` | Response Object headers (Header Objects) |
-| response `contentType` + `body` | Response Object content map |
+| response `contentType` + `body` | Response Object content map, using `schema` or streaming `itemSchema` |
 | same status + multiple content types | merged into one response's content map |
 | model / error / event fields | object schema with `required` from non-optional fields |
 | enum | string schema with enum values |
@@ -45,16 +46,70 @@ Specification: [OpenAPI Specification v3.2.0](https://spec.openapis.org/oas/v3.2
 | `bool` | boolean |
 | `bytes` | string + format `byte` |
 | `decimal` | string + format `decimal` |
-| constructor metadata `description` / `examples` / `default` / `deprecated` / `constraints` | JSON Schema keywords on the schema occurrence (including nested list/map/optional types) |
+| constructor metadata `description` / `examples` / `default` / `deprecated` / `constraints` | JSON Schema keywords applicable to the schema type on the schema occurrence (including nested list/map/optional types) |
 
 `long` and `decimal` are strings on the wire (and in generated TS); `long` carries
 the semantic `format: "int64"` hint because JSON numbers cannot represent the
 full int64 range losslessly. `int` remains a JSON number with format `int32`.
+The IR still retains numeric `constraints` for `long` and `decimal`, but the
+built-in OpenAPI generator does not emit numeric keywords such as `minimum`
+onto those string schemas. Consumers that need to validate numeric ranges must
+do so in their own generator/validator.
 
 Serialization shapes chosen by a generated TS target (for example `Map<K, V>`
 versus a wire `Record<string, V>`) are generator-level decisions, not core IR
 semantics. A consumer can write its own generator when it needs different wire
 D types; the built-in TS/OpenAPI generators are reference implementations.
+
+## Request/response details
+
+- `request.cookies` maps each entry to an OpenAPI Parameter Object with
+  `in: cookie`; `optional(...)` sets `required: false`. This is separate from
+  an API-key security scheme that happens to use a cookie.
+- `body: optional(T)` makes `requestBody.required` false. A body without
+  `optional(...)` remains required.
+- `statusCode` accepts a numeric code or one of `"1XX"`, `"2XX"`, `"3XX"`,
+  `"4XX"`, `"5XX"`. Ranges map directly to OpenAPI Responses Object pattern
+  fields.
+- Only constraints applicable to the generated schema type are emitted:
+  numeric constraints on string-wire `long`/`decimal` stay in IR instead of
+  becoming meaningless JSON Schema keywords on strings.
+
+### Streaming media types
+
+Sequential media types (`application/jsonl`, `application/x-ndjson`,
+`application/json-seq`, `application/geo+json-seq`, `text/event-stream`, and
+`multipart/mixed`, case-insensitive and ignoring parameters) emit `itemSchema`
+instead of `schema`, for both request and response bodies.
+
+For `text/event-stream`, the builder body is the JSON payload carried in the
+SSE `data` field. The generator wraps it in an SSE envelope item schema:
+
+```json
+{
+  "type": "object",
+  "required": ["data"],
+  "properties": {
+    "data": {
+      "type": "string",
+      "contentMediaType": "application/json",
+      "contentSchema": { "$ref": "#/components/schemas/MyEvent" }
+    },
+    "event": { "type": "string" },
+    "id": { "type": "string" },
+    "retry": { "type": "integer", "minimum": 0 }
+  }
+}
+```
+
+The envelope follows OAS 3.2's SSE guidance: `data` is a string carrying
+JSON-described content through `contentMediaType` + `contentSchema`; unknown
+SSE fields and comments are ignored by the protocol. The builder currently has
+no separate SSE event-name mapping: `event`, `id`, and `retry` are documented
+as optional envelope fields, and the domain event type describes `data`.
+
+For the other sequential media types, `itemSchema` is the schema of one item
+(one JSON value per line, etc.), not an array schema.
 
 Each boundary-exported `api` produces one `<apiName>.openapi.json`. An explicit endpoint
 `operationId` wins; otherwise the generator uses the endpoint name, qualified
@@ -99,12 +154,6 @@ document for:
 
 ## Known model gaps and next steps
 
-- **Streaming**: OpenAPI 3.2 `itemSchema` is not emitted yet. The current
-  direction is to infer sequential media types (`text/event-stream`,
-  `application/x-ndjson`, etc.) from `contentType` rather than add a separate
-  `stream<T>` builder type; this needs a generator implementation and SSE
-  event-envelope convention.
-- **Cookies**: add `request.cookies`, mapped to `in: cookie` parameters.
 - **Response description**: builder `description` is optional at the moment;
   the desired model is to drop response descriptions and not require response
   branch names in OpenAPI.
@@ -113,17 +162,17 @@ document for:
   constraints, operation metadata and security. Other generator-specific
   metadata can use `annotations`; typed validation code generation remains the
   consumer generator's responsibility.
-- **Optional request bodies / status ranges**: not modeled.
 
 ## Validation
 
 ```powershell
 pnpm build
-pnpm --filter domain-lang exec vitest run test/openapi32.test.ts
+pnpm --filter domain-lang exec vitest run test/openapi32.test.ts test/openapi32-extensions.test.ts
 pnpm generate:api-openapi
 ```
 
 The tests cover valid 3.2 output, path/header/content mapping, union schemas,
 same-status content alternatives, unrepresentable responses, CLI output,
-`QUERY`/`TRACE`, typed request bodies, field/operation metadata, security
+`QUERY`/`TRACE`, typed request bodies, cookies, optional request bodies, status
+ranges, streaming `itemSchema`/SSE envelopes, field/operation metadata, security
 schemes and checked-in example parity.

@@ -6,6 +6,7 @@ import {
   defineModule,
   defineProgram,
   endpoint,
+  event,
   generateTypeScript,
   model,
   optional,
@@ -102,5 +103,52 @@ describe("root-driven declaration discovery", () => {
     expect(() =>
       defineProgram([defineBoundary({ name: "demo", modules: [duplicated] })])
     ).toThrow(/duplicate declaration 'AcceptedDetails'/);
+  });
+
+  it("rejects an undeclared declaration reachable from multiple modules regardless of boundary order", () => {
+    const SharedPayload = model("SharedPayload", { value: scalar("string") });
+    const AlphaUse = model("AlphaUse", { payload: SharedPayload });
+    const BetaUse = model("BetaUse", { payload: SharedPayload });
+    const alpha = defineModule({ name: "alpha", declarations: [AlphaUse] });
+    const beta = defineModule({ name: "beta", declarations: [BetaUse] });
+    const Alpha = defineBoundary({ name: "alpha", modules: [alpha] });
+    const Beta = defineBoundary({ name: "beta", modules: [beta] });
+    for (const boundaries of [
+      [Alpha, Beta],
+      [Beta, Alpha],
+    ]) {
+      expect(() => defineProgram(boundaries)).toThrow(
+        /declaration 'SharedPayload' is reachable from multiple modules/
+      );
+    }
+  });
+
+  it("allows a shared declaration when one module explicitly owns it", () => {
+    const SharedPayload = model("SharedPayload", { value: scalar("string") });
+    const AlphaUse = model("AlphaUse", { payload: SharedPayload });
+    const BetaUse = model("BetaUse", { payload: SharedPayload });
+    const AlphaPublished = event("AlphaPublished", { payload: SharedPayload });
+    const alpha = defineModule({
+      name: "alpha",
+      declarations: [AlphaUse, SharedPayload, AlphaPublished],
+    });
+    const beta = defineModule({ name: "beta", declarations: [BetaUse] });
+    const Alpha = defineBoundary({
+      name: "alpha",
+      modules: [alpha],
+      exportedEvents: [AlphaPublished],
+    });
+    const Beta = defineBoundary({ name: "beta", modules: [beta] });
+    for (const boundaries of [
+      [Alpha, Beta],
+      [Beta, Alpha],
+    ]) {
+      const program = defineProgram(boundaries);
+      expect(
+        program.modules.find(module => module.path === "beta/beta.domain")!
+          .declarations.map(declaration => declaration.name)
+      ).toEqual(["BetaUse"]);
+      expect(analyzeProgram(program).diagnostics).toEqual([]);
+    }
   });
 });

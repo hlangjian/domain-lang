@@ -54,7 +54,10 @@ Builder highlights:
 - `scalar("string", { description, examples, constraints })` puts metadata and
   constraints directly on the schema constructor
 - `endpoint("/tickets/{ticketId}", options)` infers required `request.path` keys
-  from the string-literal path
+  from the string-literal path; `request.cookies`, `body: optional(...)` and
+  `1XX`–`5XX` status ranges are supported
+- OpenAPI 3.2 generator emits streaming `itemSchema` for sequential media types
+  (`text/event-stream`, NDJSON/JSONL, JSON sequences, multipart/mixed)
 - `api({ ..., securityFilters: [securityFilter(scheme, { endpoints, scopes,
   accessToken })] })` declares API-scoped security; multiple filters are ANDed,
   uncovered endpoints stay public
@@ -67,7 +70,10 @@ Builder highlights:
 - `declarations` is optional root list rather than a complete inventory:
   `defineProgram` auto-discovers declaration objects reachable from fields,
   union variants, list/map/optional/lazy and endpoint schemas. Different objects
-  claiming the same declaration name in a module are always an error
+  claiming the same declaration name in a module are always an error; an
+  undeclared object reachable from multiple modules is an ownership error
+- an `api` may reference endpoints across modules within its boundary, but not
+  from another boundary
 - `generateArchitectureReport(analysis)` emits `architecture.json` and
   `architecture.md` with boundary surfaces, boundary dependency graph,
   context-rich symbol dependencies, API/event catalogs and review signals

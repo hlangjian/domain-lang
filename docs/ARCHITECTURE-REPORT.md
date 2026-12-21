@@ -83,6 +83,7 @@ Kinds:
 - `endpointPath`
 - `endpointQuery`
 - `endpointHeader`
+- `endpointCookie`
 - `requestBody`
 - `responseBody`
 - `responseHeader`
@@ -130,6 +131,7 @@ integration-event export list.
 Deterministic, review-only candidates:
 
 - `boundary-cycle` — strongly connected boundaries in the boundary dependency graph
+  (the message lists the participating boundaries; it does not claim an ordered cycle path)
 - `unexported-api` — an API declaration is not in any boundary's `exportedApis`
   (the OpenAPI generator ignores it)
 - `duplicate-declaration-name` — the same declaration name appears in multiple
@@ -148,7 +150,8 @@ that the architecture picture remains available for review.
 ## Determinism
 
 - No timestamps or environment paths in the report
-- All arrays and ids sorted deterministically
+- All arrays and ids sorted deterministically, including security filters,
+  filter endpoint ids and scopes
 - Logical ids use `boundary/module#Declaration` (no `.domain` display)
 - JSON is pretty-printed with a trailing newline
 

@@ -54,10 +54,13 @@ import {
 - Incremental analysis with direct `targetId` dependency tracking
 - TypeScript code generation
 - OpenAPI 3.2 JSON generation from boundary-exported API declarations
+- HTTP contracts support cookie parameters, optional request bodies, `1XX`–`5XX`
+  status ranges and streaming `itemSchema` (including SSE envelopes)
 - Architecture report generation (`architecture.json` + `architecture.md`) for boundary/domain review
 - Boundary declares `exportedEvents` and `exportedApis`; diagnostics use logical module paths without fake `.domain` file locations
 - Boundaries own their modules; `defineProgram(boundaries)` takes the boundary list as its only program input
-- Root-driven declaration auto-discovery: inline union payloads and endpoint-reachable types are collected by object identity, with duplicate-name errors for distinct inline objects
+- Root-driven declaration auto-discovery: inline union payloads and endpoint-reachable types are collected by object identity, with duplicate-name and ambiguous cross-module ownership errors
+- APIs may reference endpoints only within their own boundary; cross-boundary endpoint references are rejected in builder and analyzer
 - CLI commands `check`, `gen`, `openapi` and `report`
 
 ## Install and verify

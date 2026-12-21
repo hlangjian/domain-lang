@@ -186,6 +186,7 @@ export type TypeReferenceContext =
   | "apiPath"
   | "apiQuery"
   | "apiHeader"
+  | "apiCookie"
   | "apiRequestBody"
   | "apiResponseBody";
 
@@ -215,6 +216,9 @@ export type HttpMethod =
   | "TRACE"
   | "QUERY";
 
+export type StatusCodeRange = "1XX" | "2XX" | "3XX" | "4XX" | "5XX";
+export type StatusCode = number | StatusCodeRange;
+
 export interface HeaderFieldIR extends MetadataIR {
   readonly name: string;
   readonly type: TypeExpressionIR;
@@ -235,10 +239,18 @@ export interface QueryParameterIR extends MetadataIR {
   readonly range?: SourceRange;
 }
 
+export interface CookieParameterIR extends MetadataIR {
+  readonly name: string;
+  readonly type: TypeExpressionIR;
+  readonly required: boolean;
+  readonly range?: SourceRange;
+}
+
 export interface EndpointRequestIR {
   readonly path: PathParameterIR[];
   readonly query: QueryParameterIR[];
   readonly headers: HeaderFieldIR[];
+  readonly cookies?: CookieParameterIR[];
   readonly contentType?: string;
   readonly body?: TypeExpressionIR;
   readonly range?: SourceRange;
@@ -279,7 +291,7 @@ export type SecuritySchemeIR =
 export interface EndpointResponseIR extends MetadataIR {
   readonly name: string;
   readonly contentType?: string;
-  readonly statusCode: number;
+  readonly statusCode: StatusCode;
   readonly headers: HeaderFieldIR[];
   readonly body?: TypeExpressionIR;
   readonly range?: SourceRange;

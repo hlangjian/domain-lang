@@ -21,6 +21,7 @@ export type ArchitectureDependencyKind =
   | "endpointPath"
   | "endpointQuery"
   | "endpointHeader"
+  | "endpointCookie"
   | "requestBody"
   | "responseBody"
   | "responseHeader";
@@ -302,6 +303,15 @@ function collectDependencies(analysis: ProjectAnalysis): ArchitectureDependency[
           `request.header:${header.name}`
         );
       }
+      for (const parameter of declaration.request.cookies ?? []) {
+        addReferences(
+          from,
+          module,
+          parameter.type,
+          "endpointCookie",
+          `request.cookie:${parameter.name}`
+        );
+      }
       if (declaration.request.body) {
         addReferences(from, module, declaration.request.body, "requestBody", "request.body");
       }
@@ -410,7 +420,7 @@ function collectExposure(analysis: ProjectAnalysis): Map<string, Map<string, Exp
           reference.targetId,
           endpointsById
         );
-        if (!endpoint) continue;
+        if (!endpoint || endpoint.module.boundary !== boundary.name) continue;
         for (const referenceType of endpointTypeReferences(endpoint.declaration)) {
           collectResolvedSymbols(referenceType, analysis, seeds);
         }
@@ -615,14 +625,22 @@ function buildReport(analysis: ProjectAnalysis): ArchitectureReport {
         securitySchemeNames: sortStrings(
           (api.securitySchemes ?? []).map(scheme => scheme.name)
         ),
-        securityFilters: (api.securityFilters ?? []).map(filter => ({
-          schemeName: filter.schemeName,
-          endpointIds: sortStrings(filter.endpointIds.map(logicalSymbolId)),
-          scopes: [...filter.scopes],
-          ...(filter.accessToken !== undefined
-            ? { accessToken: { ...filter.accessToken } }
-            : {}),
-        })),
+        securityFilters: (api.securityFilters ?? [])
+          .map(filter => ({
+            schemeName: filter.schemeName,
+            endpointIds: sortStrings(filter.endpointIds.map(logicalSymbolId)),
+            scopes: sortStrings(filter.scopes),
+            ...(filter.accessToken !== undefined
+              ? { accessToken: { ...filter.accessToken } }
+              : {}),
+          }))
+          .sort(
+            (left, right) =>
+              compareStrings(left.schemeName, right.schemeName) ||
+              compareStrings(left.endpointIds.join("\u0000"), right.endpointIds.join("\u0000")) ||
+              compareStrings(left.scopes.join("\u0000"), right.scopes.join("\u0000")) ||
+              compareStrings(left.accessToken?.format ?? "", right.accessToken?.format ?? "")
+          ),
       };
     })
     .sort((left, right) => compareStrings(left.id, right.id));
@@ -646,7 +664,7 @@ function buildReport(analysis: ProjectAnalysis): ArchitectureReport {
   for (const component of boundaryCycles(boundaryNames, boundaryEdges)) {
     signals.push({
       kind: "boundary-cycle",
-      message: `Boundary dependency cycle: ${component.join(" -> ")}`,
+      message: `Boundary dependency cycle involves: ${component.join(", ")}`,
       details: { boundaries: component },
     });
   }

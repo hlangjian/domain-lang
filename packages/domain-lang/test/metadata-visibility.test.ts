@@ -240,10 +240,8 @@ describe("builder metadata and validation", () => {
       examples: ["00000000-0000-0000-0000-000000000000"],
       pattern: "^[0-9a-f-]+$",
     });
-    expect(orderSchema.properties.total).toMatchObject({
-      default: "0",
-      minimum: 0,
-    });
+    expect(orderSchema.properties.total).toMatchObject({ default: "0" });
+    expect(orderSchema.properties.total).not.toHaveProperty("minimum");
     expect(orderSchema.properties.note).toMatchObject({
       description: "Optional note.",
       deprecated: true,

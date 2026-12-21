@@ -217,6 +217,9 @@ export function endpointTypeReferences(endpoint: EndpointIR): TypeExpressionIR[]
   for (const header of endpoint.request.headers) {
     references.push(header.type);
   }
+  for (const parameter of endpoint.request.cookies ?? []) {
+    references.push(parameter.type);
+  }
   if (endpoint.request.body) {
     references.push(endpoint.request.body);
   }
@@ -610,12 +613,15 @@ export function validateModule(
         });
       }
       if (resolution.name === "optional") {
-        const allowed = ref.context === "field" || ref.context === "parameter";
+        const allowed =
+          ref.context === "field" ||
+          ref.context === "parameter" ||
+          ref.context === "apiRequestBody";
         if (!allowed) {
           diagnostics.push({
             code: "DSL3102",
             severity: "error",
-            message: "'optional<T>' is only allowed as the complete type of a field or parameter",
+            message: "'optional<T>' is only allowed as the complete type of a field, parameter, or request body",
             module: logicalModulePath(info.path),
             range: ref.range,
           });
@@ -1027,6 +1033,28 @@ export function validateModule(
       }
     }
     validateHeaderSet(endpoint.request.headers, false, endpoint.name);
+    const cookieNames = new Set<string>();
+    for (const parameter of endpoint.request.cookies ?? []) {
+      if (cookieNames.has(parameter.name)) {
+        diagnostics.push({
+          code: "DSL6019",
+          severity: "error",
+          message: `endpoint '${endpoint.name}' declares cookie parameter '${parameter.name}' more than once`,
+          module: logicalModulePath(info.path),
+          range: parameter.range,
+        });
+      }
+      cookieNames.add(parameter.name);
+      if (!isHeaderOrQueryType(parameter.type)) {
+        diagnostics.push({
+          code: "DSL6020",
+          severity: "error",
+          message: `cookie parameter '${parameter.name}' must use a scalar, enum, scalar alias, or list of scalar values`,
+          module: logicalModulePath(info.path),
+          range: parameter.type.range ?? parameter.range,
+        });
+      }
+    }
     const requestContentType = endpoint.request.contentType;
     if (
       requestContentType !== undefined &&
@@ -1055,15 +1083,16 @@ export function validateModule(
     const responseNames = new Set<string>();
     const responseKeys = new Set<string>();
     for (const response of endpoint.responses) {
-      if (
-        !Number.isInteger(response.statusCode) ||
-        response.statusCode < 100 ||
-        response.statusCode > 599
-      ) {
+      const statusCode = response.statusCode;
+      const validStatusCode =
+        typeof statusCode === "number"
+          ? Number.isInteger(statusCode) && statusCode >= 100 && statusCode <= 599
+          : /^[1-5]XX$/.test(statusCode);
+      if (!validStatusCode) {
         diagnostics.push({
-          code: "DSL6009",
+          code: typeof statusCode === "number" ? "DSL6009" : "DSL6021",
           severity: "error",
-          message: `response '${response.name}' in endpoint '${endpoint.name}' has invalid HTTP status code ${response.statusCode}`,
+          message: `response '${response.name}' in endpoint '${endpoint.name}' has invalid HTTP status code ${String(statusCode)}`,
           module: logicalModulePath(info.path),
           range: response.range,
         });
@@ -1136,6 +1165,16 @@ export function validateModule(
           code: "DSL6014",
           severity: "error",
           message: `api '${api.name}' references unknown endpoint '${reference.name}'`,
+          module: logicalModulePath(info.path),
+          range: reference.range ?? api.range,
+        });
+        continue;
+      }
+      if (target.module.boundary !== info.boundary) {
+        diagnostics.push({
+          code: "DSL6018",
+          severity: "error",
+          message: `api '${api.name}' in boundary '${info.boundary}' cannot reference endpoint '${target.name}' from boundary '${target.module.boundary}'`,
           module: logicalModulePath(info.path),
           range: reference.range ?? api.range,
         });
@@ -1225,7 +1264,7 @@ export function computePublicByBoundary(
               reference.targetId,
               endpointsById
             );
-            if (!endpoint) {
+            if (!endpoint || endpoint.module.boundary !== boundary) {
               continue;
             }
             for (const typeReference of endpointTypeReferences(endpoint.declaration)) {

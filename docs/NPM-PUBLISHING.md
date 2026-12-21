@@ -10,7 +10,7 @@ builders、分析器、TypeScript/OpenAPI 生成器和 CLI 都在这个包里；
 unpublished 记录（`npm view domain-lang` 返回 E404 Unpublished）。首次发布前
 请登录后确认该名称可重新发布；若不可用，使用 scoped 名称作为 fallback。
 
-- 当前版本：`0.1.0`
+- 当前版本：`0.2.0`
 - `bin`：`domain-lang`
 - `exports`：根入口导出 builder、core API、TS/OpenAPI generators
 - `files`：只打包 `dist`；npm 自动附带 README/LICENSE
@@ -51,7 +51,7 @@ node scripts/release-npm.mjs publish
 本地发布不带 provenance；npm 可能要求一次 2FA 确认。
 
 ```powershell
-npm view domain-lang@0.1.0 version
+npm view domain-lang@0.2.0 version
 ```
 
 ## 配置 Trusted Publisher
@@ -71,13 +71,13 @@ npm trust github domain-lang --file publish.yml --repo hlangjian/domain-lang
 ```
 
 **注意：** Trusted Publisher 配置需要 2 天内完成一次成功发布验证。首次发布
-`0.1.0` 后，把版本改成 `0.1.1`，再推 `v0.1.1` tag 验证 OIDC + provenance 自动发布。
+`0.2.0` 后，把版本改成 `0.2.1`，再推 `v0.2.1` tag 验证 OIDC + provenance 自动发布。
 
 ## 后续自动发布
 
 ```powershell
-git tag v0.1.2
-git push origin main v0.1.2
+git tag v0.2.2
+git push origin main v0.2.2
 ```
 
 Workflow 运行：`pnpm install --frozen-lockfile` → `pnpm run build` →
