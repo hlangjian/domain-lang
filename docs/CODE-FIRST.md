@@ -425,8 +425,7 @@ only its declarations and APIs. Child complexity is aggregated into counts and
 edges until you drill in. Breadcrumb steps return one level. The declaration
 view supports aggregated dependency edges, search, public-only filtering and a
 node inspector. The scene is static (no automatic rotation or moving particles);
-drag orbits the camera and scroll/buttons zoom. Clicking a boundary/module plays
-a one-shot zoom transition toward that node before the next level appears. Use
+drag orbits the camera and scroll/buttons zoom. Use
 `--out dir` with the `view` CLI command. See
 [ARCHITECTURE-VIEWER.md](ARCHITECTURE-VIEWER.md) for server integration and
 deliberate first-version limits.

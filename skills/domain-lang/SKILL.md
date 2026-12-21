@@ -115,9 +115,8 @@ name `domain-lang` and resolve `dist` types. `test` depends on
   The Canvas viewer is a recursive galaxy-style zoom: Boundary → Module →
   Declaration/API, showing only immediate children and aggregating descendant
   edges at each level. It has click/breadcrumb navigation, manual drag/wheel +
-  zoom/reset camera controls and a node inspector; click drills play a one-shot
-  zoom-in snapshot transition (skipped for prefers-reduced-motion). The scene is
-  otherwise static (no auto-rotation or moving particles). Module edges are aggregated client-side
+  zoom/reset camera controls and a node inspector; the scene is static (no
+  auto-rotation or moving particles). Module edges are aggregated client-side
   from declaration-dependency edges.
   Browser assets are plain `.js`/`.css` next to `architecture-viewer.ts` in
   `src/core/api`; package build scripts copy them to `dist/core/api` via

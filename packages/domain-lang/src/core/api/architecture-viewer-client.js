@@ -114,7 +114,6 @@
     '<main class="workspace">',
     '  <section class="canvas-pane" id="canvas-pane" aria-label="3D architecture graph">',
     '    <canvas id="scene-canvas"></canvas>',
-    '    <canvas id="scene-ghost" aria-hidden="true"></canvas>',
     '    <div class="scene-caption" id="scene-caption"></div>',
     '    <div class="scene-legend"><span class="legend-dot boundary-dot"></span>boundary <span class="legend-dot module-dot"></span>module <span class="legend-dot public-dot"></span>public <span class="legend-dot api-dot"></span>API</div>',
     '    <div class="scene-tooltip" id="scene-tooltip"></div>',
@@ -138,7 +137,6 @@
   var backButton = document.getElementById("back");
   var canvasPane = document.getElementById("canvas-pane");
   var canvas = document.getElementById("scene-canvas");
-  var ghostCanvas = document.getElementById("scene-ghost");
   var sceneCaption = document.getElementById("scene-caption");
   var sceneTooltip = document.getElementById("scene-tooltip");
   var zoomInButton = document.getElementById("zoom-in");
@@ -146,7 +144,6 @@
   var resetViewButton = document.getElementById("reset-view");
   var inspector = document.getElementById("inspector");
   var ctx = canvas ? canvas.getContext("2d") : null;
-  var ghostCtx = ghostCanvas ? ghostCanvas.getContext("2d") : null;
 
   var camera = { yaw: 0.56, pitch: 0.28, distance: 600 };
   var width = 0;
@@ -158,10 +155,6 @@
   var labelBoxes = [];
   var dragState = null;
   var drawPending = false;
-  var transitionFrame = 0;
-  var prefersReducedMotion =
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function html(tag, className, text) {
     var element = document.createElement(tag);
@@ -1062,83 +1055,11 @@
     sceneTooltip.style.top = (clientY - rect.top + 14) + "px";
   }
 
-  function cancelSceneTransition() {
-    if (transitionFrame) {
-      window.cancelAnimationFrame(transitionFrame);
-      transitionFrame = 0;
-    }
-    if (ghostCanvas) ghostCanvas.style.display = "none";
-  }
-
-  function beginSceneTransition(node, action) {
-    if (
-      !canvas ||
-      !ctx ||
-      !ghostCanvas ||
-      !ghostCtx ||
-      prefersReducedMotion
-    ) {
-      action();
-      return;
-    }
-    var point = null;
-    for (var index = 0; index < projectedNodes.length; index++) {
-      if (projectedNodes[index].node.id === node.id) {
-        point = projectedNodes[index];
-        break;
-      }
-    }
-    if (!point) {
-      action();
-      return;
-    }
-
-    cancelSceneTransition();
-    ghostCanvas.width = canvas.width;
-    ghostCanvas.height = canvas.height;
-    ghostCtx.setTransform(1, 0, 0, 1, 0, 0);
-    ghostCtx.clearRect(0, 0, ghostCanvas.width, ghostCanvas.height);
-    ghostCtx.drawImage(canvas, 0, 0);
-    ghostCanvas.style.display = "block";
-    ghostCanvas.style.opacity = "1";
-    ghostCanvas.style.transformOrigin = "0 0";
-    ghostCanvas.style.transform = "translate(0px, 0px) scale(1)";
-
-    var viewWidth = width;
-    var viewHeight = height;
-    var start = performance.now();
-    var duration = 720;
-    var targetScale = node.kind === "boundary" ? 4.4 : 4.6;
-    action();
-
-    function step(now) {
-      var raw = clamp((now - start) / duration, 0, 1);
-      var eased = 1 - Math.pow(1 - raw, 3);
-      var scale = 1 + (targetScale - 1) * eased;
-      var translateX = viewWidth / 2 - point.x * scale;
-      var translateY = viewHeight / 2 - point.y * scale;
-      ghostCanvas.style.transform =
-        "translate(" + translateX + "px, " + translateY + "px) scale(" + scale + ")";
-      ghostCanvas.style.opacity = String(
-        raw < 0.42 ? 1 : 1 - clamp((raw - 0.42) / 0.58, 0, 1)
-      );
-      if (raw < 1) {
-        transitionFrame = window.requestAnimationFrame(step);
-      } else {
-        transitionFrame = 0;
-        ghostCanvas.style.display = "none";
-      }
-    }
-    transitionFrame = window.requestAnimationFrame(step);
-  }
-
   function activateNode(node) {
     if (node.kind === "boundary") {
-      beginSceneTransition(node, function () { focusBoundary(node.boundary); });
+      focusBoundary(node.boundary);
     } else if (node.kind === "module") {
-      beginSceneTransition(node, function () {
-        focusModule(node.module || node.label);
-      });
+      focusModule(node.module || node.label);
     } else {
       state.selected = node.id;
       renderInspector();
@@ -1162,19 +1083,13 @@
     } else {
       var allButton = html("button", "crumb-link", "All");
       allButton.type = "button";
-      allButton.addEventListener("click", function () {
-        cancelSceneTransition();
-        showBoundaryOverview();
-      });
+      allButton.addEventListener("click", showBoundaryOverview);
       addTo(breadcrumbElement, allButton);
       if (state.boundary) {
         addTo(breadcrumbElement, html("span", "crumb-separator", "/"));
         var boundaryButton = html("button", "crumb-link", state.boundary);
         boundaryButton.type = "button";
-        boundaryButton.addEventListener("click", function () {
-          cancelSceneTransition();
-          focusBoundary(state.boundary);
-        });
+        boundaryButton.addEventListener("click", function () { focusBoundary(state.boundary); });
         addTo(breadcrumbElement, boundaryButton);
       }
       if (state.module) {
@@ -1435,10 +1350,7 @@
     state.selected = null;
     render();
   });
-  backButton.addEventListener("click", function () {
-    cancelSceneTransition();
-    goUpOneLevel();
-  });
+  backButton.addEventListener("click", goUpOneLevel);
   canvas.addEventListener("pointerdown", handlePointerDown);
   canvas.addEventListener("pointermove", handlePointerMove);
   canvas.addEventListener("pointerup", handlePointerUp);
