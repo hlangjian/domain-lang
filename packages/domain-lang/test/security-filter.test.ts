@@ -154,4 +154,74 @@ describe("API-scoped security filters", () => {
         .sort()
     ).toEqual(["AdminApi", "CustomerApi"]);
   });
+
+  it("applies filters independently to the same endpoint in different APIs", () => {
+    const getStatus = endpoint("/status", {
+      name: "getStatus",
+      method: "GET",
+      responses: { Ok: { statusCode: 204 } },
+    });
+    const ApiKeyAuth = apiKeySecurity({
+      name: "ApiKeyAuth",
+      in: "header",
+      parameterName: "X-API-Key",
+    });
+    const OidcAuth = openIdConnectSecurity({
+      name: "Oidc",
+      scopes: ["status.read"] as const,
+    });
+    const CustomerApi = api({
+      name: "CustomerStatusApi",
+      endpoints: [getStatus],
+      securityFilters: [
+        securityFilter(OidcAuth, {
+          endpoints: [getStatus],
+          scopes: ["status.read"],
+        }),
+      ],
+    });
+    const AdminApi = api({
+      name: "AdminStatusApi",
+      endpoints: [getStatus],
+      securityFilters: [
+        securityFilter(ApiKeyAuth, { endpoints: [getStatus] }),
+        securityFilter(OidcAuth, {
+          endpoints: [getStatus],
+          scopes: ["status.read"],
+        }),
+      ],
+    });
+    const status = defineModule({
+      name: "status",
+      declarations: [],
+      endpoints: [getStatus],
+      apis: [CustomerApi, AdminApi],
+    });
+    const SupportBoundary = defineBoundary({
+      name: "support",
+      modules: [status],
+      exportedApis: [CustomerApi, AdminApi],
+    });
+    const [adminDoc, customerDoc] = generateOpenApi32(
+      analyzeProgram(defineProgram([SupportBoundary])),
+      { openIdConnectUrls: { Oidc: "https://auth.example.com/.well-known/openid-configuration" } }
+    ).sort((left, right) => left.apiName.localeCompare(right.apiName));
+    expect(adminDoc.document.paths["/status"]).toMatchObject({
+      get: {
+        security: [{ ApiKeyAuth: [], Oidc: ["status.read"] }],
+      },
+    });
+    expect(customerDoc.document.paths["/status"]).toMatchObject({
+      get: {
+        security: [{ Oidc: ["status.read"] }],
+      },
+    });
+    expect(Object.keys(customerDoc.document.components.securitySchemes ?? {})).toEqual([
+      "Oidc",
+    ]);
+    expect(Object.keys(adminDoc.document.components.securitySchemes ?? {}).sort()).toEqual([
+      "ApiKeyAuth",
+      "Oidc",
+    ]);
+  });
 });

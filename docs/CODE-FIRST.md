@@ -149,6 +149,10 @@ const Order = model(
 
 - string-like scalars: `minLength`, `maxLength`, `pattern`
 - int/long/decimal: `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`
+
+Wire representation: `long` (like `decimal`) is a string in `Infer`, the built-in
+TypeScript generator and OpenAPI. `long` uses the semantic format `int64` and
+avoids lossy JSON numbers / non-JSON `bigint`; `int` remains a number.
 - list: `minItems`, `maxItems`, `uniqueItems`
 - map: `minProperties`, `maxProperties`
 

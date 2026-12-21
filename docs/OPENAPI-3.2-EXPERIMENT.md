@@ -40,11 +40,16 @@ Specification: [OpenAPI Specification v3.2.0](https://spec.openapis.org/oas/v3.2
 | `list<T>` | array schema |
 | `map<string, V>` | object with `additionalProperties: V` |
 | `string` / `uuid` / `date` / `time` / `datetime` / `instant` / `duration` | string + format |
-| `int` / `long` | integer `int32` / `int64` |
+| `int` | integer `int32` |
+| `long` | string `int64` (decimal digits; JSON has no lossless integer representation) |
 | `bool` | boolean |
 | `bytes` | string + format `byte` |
 | `decimal` | string + format `decimal` |
 | constructor metadata `description` / `examples` / `default` / `deprecated` / `constraints` | JSON Schema keywords on the schema occurrence (including nested list/map/optional types) |
+
+`long` and `decimal` are strings on the wire (and in generated TS); `long` carries
+the semantic `format: "int64"` hint because JSON numbers cannot represent the
+full int64 range losslessly. `int` remains a JSON number with format `int32`.
 
 Each boundary-exported `api` produces one `<apiName>.openapi.json`. An explicit endpoint
 `operationId` wins; otherwise the generator uses the endpoint name, qualified
@@ -104,8 +109,6 @@ document for:
   metadata can use `annotations`; typed validation code generation remains the
   consumer generator's responsibility.
 - **Map keys**: the generator should reject non-string `map` keys.
-- **Scalar serialization**: `long` would be more accurate as a string in JSON;
-  `duration` currently uses the standard JSON Schema `duration` format.
 - **Optional request bodies / status ranges**: not modeled.
 
 ## Validation

@@ -29,7 +29,7 @@ const SCALAR_TO_TS: Readonly<Record<string, string>> = {
   string: "string",
   bytes: "Uint8Array",
   int: "number",
-  long: "bigint",
+  long: "string",
   decimal: "string",
   uuid: "string",
   date: "string",

@@ -115,8 +115,10 @@ name `domain-lang` and resolve `dist` types. `test` depends on
 - Runtime validation / Zod generation is consumer-generator responsibility; core
   preserves metadata/constraints in IR.
 - OpenAPI: streaming (`itemSchema` via content-type), cookie params,
-  response-description removal, `long`/map-key refinements remain not
+  response-description removal and non-string `map` key rejection remain not
   implemented.
+- `long` is a string in `Infer`, generated TypeScript and OpenAPI (format
+  `int64`), matching the JSON-safe wire representation; `decimal` is string.
 
 ## Releases
 

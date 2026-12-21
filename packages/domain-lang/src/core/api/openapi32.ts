@@ -59,7 +59,7 @@ const SCALAR_SCHEMAS: Record<string, Record<string, unknown>> = {
   string: { type: "string" },
   bytes: { type: "string", format: "byte" },
   int: { type: "integer", format: "int32" },
-  long: { type: "integer", format: "int64" },
+  long: { type: "string", format: "int64" },
   decimal: { type: "string", format: "decimal" },
   uuid: { type: "string", format: "uuid" },
   date: { type: "string", format: "date" },

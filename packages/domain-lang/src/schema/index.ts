@@ -192,7 +192,7 @@ export interface BuiltinScalarOutput {
   string: string;
   bytes: Uint8Array;
   int: number;
-  long: bigint;
+  long: string;
   decimal: string;
   uuid: string;
   date: string;
