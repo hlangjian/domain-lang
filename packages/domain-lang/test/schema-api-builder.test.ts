@@ -28,11 +28,10 @@ function orderApiBuilders() {
     note: optional(scalar("string")),
   });
   const OrderNotFound = error("OrderNotFound", { orderId: OrderId });
-  const getOrder = endpoint({
+  const getOrder = endpoint("/orders/{orderId}", {
     name: "getOrder",
     description: "Get one order.",
     method: "GET",
-    path: "/orders/{orderId}",
     request: {
       path: { orderId: OrderId },
       headers: { "Accept-Language": optional(scalar("string")) },
@@ -51,10 +50,9 @@ function orderApiBuilders() {
       },
     },
   });
-  const listOrders = endpoint({
+  const listOrders = endpoint("/orders", {
     name: "listOrders",
     method: "GET",
-    path: "/orders",
     responses: {
       Ok: {
         statusCode: 200,
@@ -119,10 +117,9 @@ describe("TypeScript schema builder endpoint/API support", () => {
 
   it("marks optional query/header builders with optional(...)", () => {
     const Tag = typeAlias("Tag", scalar("string"));
-    const ping = endpoint({
+    const ping = endpoint("/ping", {
       name: "ping",
       method: "GET",
-      path: "/ping",
       request: {
         query: { verbose: optional(scalar("bool")) },
         headers: { "X-Tag": Tag },
@@ -168,10 +165,10 @@ describe("TypeScript schema builder endpoint/API support", () => {
 
     // Rebuild only the endpoint module with a new description; keep the old
     // api module IR whose endpoint refs point at the same symbol ids.
-    const changedGetOrder = endpoint({
+    const changedGetOrder = {
       ...built.getOrder,
       description: "Get one order. (incremental)",
-    });
+    };
     const changedEndpoints = defineModule({
       boundary: "shop",
       name: "order_endpoints",

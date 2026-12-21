@@ -54,7 +54,7 @@ type Order = Infer<typeof Order>;
 - `union(name, { Variant: variant(payload?) })`
 - `list(item)`, `map(key, value)`, `optional(item)`, `lazy(() => schema)`
 - `service(name, { operationName: operation({ params, result, errors? }) })`
-- `endpoint({ name, method, path, request?, responses, description? })`
+- `endpoint(path, { name, method, request?, responses, description? })`
 - `api({ name, endpoints, description? })`
 - `defineModule({ boundary, name, declarations, endpoints?, apis? })`
 - `defineProgram(modules)` returns `DomainProgramIR`
@@ -71,11 +71,10 @@ import {
   generateOpenApi32,
 } from "domain-lang";
 
-const getOrder = endpoint({
+const getOrder = endpoint("/orders/{orderId}", {
   name: "getOrder",
   description: "Get one order.",
   method: "GET",
-  path: "/orders/{orderId}",
   request: {
     path: { orderId: scalar("uuid") },
     headers: { "Accept-Language": optional(scalar("string")) },
@@ -106,7 +105,8 @@ const [openapi] = generateOpenApi32(analysis, { apiVersion: "0.1.0" });
 
 Builder rules:
 
-- `request.path` is a record of schema references matching `{name}` placeholders in `path`
+- `request.path` is a record of schema references matching `{name}` placeholders in `path`;
+  the path-first signature infers the required keys from a string-literal path
 - `optional(schema)` marks a query parameter or request header optional; a plain schema is required
 - `request.contentType` and `request.body` must be given together
 - response keys (for example `Ok`) are response branch names
@@ -166,7 +166,7 @@ import {
   securityRequirement,
 } from "domain-lang";
 
-const getOrder = endpoint({
+const getOrder = endpoint("/orders/{id}", {
   name: "getOrder",
   summary: "Get one order",
   operationId: "orders.get",
@@ -174,7 +174,6 @@ const getOrder = endpoint({
   deprecated: true,
   security: [securityRequirement({ ApiKeyAuth: [] })],
   method: "GET",
-  path: "/orders/{id}",
   request: { path: { id: scalar("uuid") } },
   responses: {
     Ok: { statusCode: 200, contentType: "application/json", body: Order },

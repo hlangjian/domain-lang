@@ -21,7 +21,7 @@ Specification: [OpenAPI Specification v3.2.0](https://spec.openapis.org/oas/v3.2
 
 | TypeScript builder | OpenAPI 3.2 |
 |---|---|
-| `endpoint({ method, path })` | Path Item operations, including `QUERY` and `TRACE` |
+| `endpoint(path, { method })` | Path Item operations, including `QUERY` and `TRACE` |
 | endpoint `summary` / `description` / `tags` / `deprecated` | Operation Object fields |
 | endpoint `operationId` | Operation Object `operationId` (otherwise derived from endpoint name) |
 | endpoint / api `security`, `api.securitySchemes` | Operation/top-level `security` and `components.securitySchemes` |

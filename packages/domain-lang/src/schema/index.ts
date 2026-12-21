@@ -516,8 +516,35 @@ export interface EndpointBuilder extends EndpointOptions {
   readonly kind: "endpoint";
 }
 
-export function endpoint(options: EndpointOptions): EndpointBuilder {
-  return { kind: "endpoint", ...options };
+export type PathParameterNames<Path extends string> =
+  Path extends `${string}{${infer Name}}${infer Rest}`
+    ? Name | PathParameterNames<Rest>
+    : never;
+
+export type PathParameterSchemas<Path extends string> = {
+  readonly [Name in PathParameterNames<Path>]: Schema<any>;
+};
+
+export type EndpointRequestFor<Path extends string> =
+  [PathParameterNames<Path>] extends [never]
+    ? Omit<EndpointRequestOptions, "path">
+    : Omit<EndpointRequestOptions, "path"> & {
+        readonly path: PathParameterSchemas<Path>;
+      };
+
+export type EndpointDefinition<Path extends string> = Omit<
+  EndpointOptions,
+  "path" | "request"
+> &
+  ([PathParameterNames<Path>] extends [never]
+    ? { readonly request?: EndpointRequestFor<Path> }
+    : { readonly request: EndpointRequestFor<Path> });
+
+export function endpoint<const Path extends string>(
+  path: Path,
+  options: EndpointDefinition<Path>
+): EndpointBuilder {
+  return { kind: "endpoint", ...options, path };
 }
 
 export interface ApiOptions extends SchemaMetadata {

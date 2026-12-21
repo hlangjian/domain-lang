@@ -21,10 +21,9 @@ import {
 describe("boundary visibility", () => {
   function buildProgram(includeApi: boolean) {
     const Money = model("Money", { amount: scalar("decimal") });
-    const getMoney = endpoint({
+    const getMoney = endpoint("/money", {
       name: "getMoney",
       method: "GET",
-      path: "/money",
       responses: {
         Ok: {
           statusCode: 200,
@@ -105,7 +104,7 @@ describe("builder metadata and validation", () => {
         annotations: { owner: "sales" },
       }
     );
-    const getOrder = endpoint({
+    const getOrder = endpoint("/orders/{id}", {
       name: "getOrder",
       summary: "Get one order",
       operationId: "orders.get",
@@ -114,7 +113,6 @@ describe("builder metadata and validation", () => {
       deprecated: true,
       security: [securityRequirement({ ApiKeyAuth: [] })],
       method: "GET",
-      path: "/orders/{id}",
       request: { path: { id: scalar("uuid") } },
       responses: {
         Ok: {

@@ -41,14 +41,13 @@ const TicketPage = model("TicketPage", {
   nextCursor: optional(scalar("string")),
 });
 
-const getTicket = endpoint({
+const getTicket = endpoint("/tickets/{ticketId}", {
   name: "getTicket",
   summary: "Get one ticket",
   operationId: "support.getTicket",
   description: "Returns one ticket by its id.",
   tags: ["support"],
   method: "GET",
-  path: "/tickets/{ticketId}",
   request: {
     path: { ticketId: TicketId },
   },
@@ -67,14 +66,13 @@ const getTicket = endpoint({
   },
 });
 
-const listTickets = endpoint({
+const listTickets = endpoint("/tickets", {
   name: "listTickets",
   summary: "List tickets",
   operationId: "support.listTickets",
   tags: ["support"],
   security: [securityRequirement({ Oidc: ["tickets.read"] })],
   method: "GET",
-  path: "/tickets",
   request: {
     query: {
       status: optional(Priority),

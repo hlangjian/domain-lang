@@ -23,10 +23,9 @@ const OrderPlaced = event(
   }
 );
 
-const getOrder = endpoint({
+const getOrder = endpoint("/orders/{orderId}", {
   name: "getOrder",
   method: "GET",
-  path: "/orders/{orderId}",
   request: { path: { orderId: OrderId } },
   responses: {
     Ok: {

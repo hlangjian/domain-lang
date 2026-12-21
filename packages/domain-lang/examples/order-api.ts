@@ -21,11 +21,10 @@ const Order = model("Order", {
 });
 const OrderNotFound = error("OrderNotFound", { orderId: OrderId });
 
-const getOrder = endpoint({
+const getOrder = endpoint("/orders/{orderId}", {
   name: "getOrder",
   description: "Get one order.",
   method: "GET",
-  path: "/orders/{orderId}",
   request: {
     path: { orderId: OrderId },
     headers: { "Accept-Language": optional(scalar("string")) },
@@ -45,10 +44,9 @@ const getOrder = endpoint({
   },
 });
 
-const listOrders = endpoint({
+const listOrders = endpoint("/orders", {
   name: "listOrders",
   method: "GET",
-  path: "/orders",
   responses: {
     Ok: {
       statusCode: 200,

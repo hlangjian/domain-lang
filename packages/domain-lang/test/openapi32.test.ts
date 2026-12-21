@@ -85,10 +85,9 @@ describe("OpenAPI 3.2 generator", () => {
     const Cat = model("Cat", { name: scalar("string") });
     const Dog = model("Dog", { name: scalar("string") });
     const Pet = union("Pet", { Cat: variant(Cat), Dog: variant(Dog) });
-    const getPet = endpoint({
+    const getPet = endpoint("/pets/{id}", {
       name: "getPet",
       method: "GET",
-      path: "/pets/{id}",
       request: { path: { id: scalar("uuid") } },
       responses: {
         OkJson: {
@@ -131,10 +130,9 @@ describe("OpenAPI 3.2 generator", () => {
   });
 
   it("reports response shapes OpenAPI 3.2 cannot represent faithfully", () => {
-    const bad = endpoint({
+    const bad = endpoint("/bad", {
       name: "bad",
       method: "GET",
-      path: "/bad",
       responses: {
         Json: {
           statusCode: 200,
@@ -204,16 +202,14 @@ describe("OpenAPI 3.2 generator", () => {
   it("maps QUERY and TRACE and a typed request body with OpenAPI 3.2", async () => {
     const SearchRequest = model("SearchRequest", { text: scalar("string") });
     const SearchResult = model("SearchResult", { found: scalar("int") });
-    const traceMe = endpoint({
+    const traceMe = endpoint("/trace", {
       name: "traceMe",
       method: "TRACE",
-      path: "/trace",
       responses: { Ok: { statusCode: 204 } },
     });
-    const querySearch = endpoint({
+    const querySearch = endpoint("/search", {
       name: "querySearch",
       method: "QUERY",
-      path: "/search",
       request: { contentType: "application/json", body: SearchRequest },
       responses: {
         Ok: {
