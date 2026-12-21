@@ -53,7 +53,7 @@ import {
   path/parameter matching, response structure checks, endpoint/API validation
 - Incremental analysis with direct `targetId` dependency tracking
 - TypeScript code generation
-- OpenAPI 3.2 JSON generation from API declarations
+- OpenAPI 3.2 JSON generation from boundary-exported API declarations
 - Boundary declares `exportedEvents` and `exportedApis`; diagnostics use logical module paths without fake `.domain` file locations
 - CLI commands `check`, `gen` and `openapi`
 

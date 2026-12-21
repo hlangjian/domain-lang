@@ -17,26 +17,54 @@ domain-lang openapi --schema model.ts --out generated-openapi --api-version 0.1.
 
 The schema module default-exports a `DomainProgramIR` from `defineProgram`.
 Use `--json` for machine-readable output and `--generator` for a custom
-TypeScript generator. `openapi` writes one `<apiName>.openapi.json` per `api`
-declaration.
+TypeScript generator. `openapi` writes one `<apiName>.openapi.json` per API
+exported by a boundary.
 
 ## API
 
-The package exports the builder, analyzer, TypeScript generator and OpenAPI
+The package exports builders, analyzer, TypeScript generator and OpenAPI
 generator from the same root entry point:
 
 ```ts
 import {
+  alias,
   analyzeProgram,
+  api,
+  apiKeySecurity,
+  defineBoundary,
   defineModule,
   defineProgram,
+  endpoint,
   generateOpenApi32,
   generateTypeScript,
   model,
+  openIdConnectSecurity,
+  optional,
   scalar,
+  securityFilter,
   type Infer,
 } from "domain-lang";
 ```
+
+Builder highlights:
+
+- `alias` names a reusable type (`typeAlias` was renamed)
+- `scalar("string", { description, examples, constraints })` puts metadata and
+  constraints directly on the schema constructor
+- `endpoint("/tickets/{ticketId}", options)` infers required `request.path` keys
+  from the string-literal path
+- `api({ ..., securityFilters: [securityFilter(scheme, { endpoints, scopes,
+  accessToken })] })` declares API-scoped security; multiple filters are ANDed,
+  uncovered endpoints stay public
+- `openIdConnectSecurity({ name, scopes, openIdConnectUrl? })` supports a local
+  `as const` scope allow-list, an optional discovery URL and optional
+  `accessToken: { format: "jwt" | "opaque" }` on filters
+- `defineBoundary({ name, exportedApis, exportedEvents })` makes boundary
+  exports explicit; OpenAPI generation only emits exported APIs
+
+See the repository [README](https://github.com/hlangjian/domain-lang#readme)
+and [code-first guide](https://github.com/hlangjian/domain-lang/blob/main/docs/CODE-FIRST.md)
+for examples.
 
 ## License
 
