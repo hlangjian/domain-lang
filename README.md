@@ -136,6 +136,12 @@ generator mapping and known gaps.
 
 ## Examples
 
+- `packages/domain-lang/examples/dx/01-inventory.ts` — metadata, constraints,
+  enums, unions, maps and `Infer`
+- `packages/domain-lang/examples/dx/02-ticket-api.ts` — operation metadata,
+  API keys, OpenID Connect, parameter constraints and security requirements
+- `packages/domain-lang/examples/dx/03-boundaries.ts` — public event closure
+  and an API-exposed type consumable from another boundary
 - `packages/domain-lang/examples/order-flow.ts` — models, unions, events, errors,
   services and boundaries
 - `packages/domain-lang/examples/order-api.ts` — endpoints, API composition and

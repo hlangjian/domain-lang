@@ -57,6 +57,8 @@ export type MetadataSchema<S extends Schema<any>> = S & {
   readonly metadata: SchemaMetadata<Infer<S>>;
 };
 
+const metadataSource = Symbol("domain-lang.metadataSource");
+
 /**
  * Attach field/parameter metadata without changing the schema's TypeScript
  * output type. `Infer` of the returned schema is identical to the original.
@@ -66,7 +68,19 @@ export function withMetadata<S extends Schema<any>>(
   metadata: SchemaMetadata<Infer<S>>
 ): MetadataSchema<S> {
   const normalized = normalizeMetadata(metadata);
-  return { ...schema, metadata: normalized as SchemaMetadata<Infer<S>> };
+  return {
+    ...schema,
+    metadata: normalized as SchemaMetadata<Infer<S>>,
+    [metadataSource]: schema,
+  } as MetadataSchema<S>;
+}
+
+function originalSchema(schema: Schema<any>): Schema<any> {
+  let current = schema;
+  while (Object.prototype.hasOwnProperty.call(current, metadataSource)) {
+    current = (current as unknown as Record<symbol, Schema<any>>)[metadataSource];
+  }
+  return current;
 }
 
 function validateConstraints(constraints: SchemaConstraints): void {
@@ -689,7 +703,9 @@ function toTypeExpression(
     case "scalar":
       return { name: (schema as ScalarSchema).scalar, args: [], context };
     default: {
-      const id = ids.get(schema as DeclarationBuilder);
+      const id =
+        ids.get(schema as DeclarationBuilder) ??
+        ids.get(originalSchema(schema) as DeclarationBuilder);
       if (!id) {
         throw new Error(`TypeScript schema '${schema.name}' is not declared in this program`);
       }
