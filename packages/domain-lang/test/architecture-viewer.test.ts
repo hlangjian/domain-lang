@@ -64,6 +64,10 @@ describe("architecture viewer", () => {
     expect(html).toContain("<!doctype html>");
     expect(html).toContain('id="architecture-data"');
     expect(html).toContain("Architecture viewer");
+    expect(html).toContain('data-level="boundary"');
+    expect(html).toContain('data-level="module"');
+    expect(html).toContain('data-level="declaration"');
+    expect(html).toContain("3D experiment");
     expect(html).toBe(renderArchitectureViewerHtml(report));
     const embedded = html.match(
       /<script type="application\/json" id="architecture-data">([\s\S]*?)<\/script>/

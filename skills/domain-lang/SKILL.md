@@ -13,7 +13,7 @@ Work from the repository root.
   - `src/schema/` — TypeScript builders (`model`, `enumeration`, `union`,
     `alias`, `service`, `endpoint`, `api`, ...) and `Infer`
   - `src/core/` — Domain IR, analyzer, incremental analyzer, TypeScript
-    generator, OpenAPI 3.2 generator, architecture report and 2D viewer
+    generator, OpenAPI 3.2 generator, architecture report and 3D viewer
   - `src/cli.ts` — `domain-lang` CLI
   - `test/` — all tests; `examples/` — TS examples, generated OpenAPI, architecture report and viewer
 - `docs/` — code-first, OpenAPI, architecture report/viewer notes and publishing.
@@ -108,10 +108,13 @@ name `domain-lang` and resolve `dist` types. `test` depends on
   model. Signals (`boundary-cycle`, `unexported-api`,
   `duplicate-declaration-name`, `duplicate-api-name`) are review candidates,
   not errors.
-- The experimental 2D viewer is a pure projection of `ArchitectureReport`:
+- The experimental 3D viewer is a pure projection of `ArchitectureReport`:
   `buildArchitectureGraph(report)` and `generateArchitectureViewer(report)`
   return self-contained `index.html` + `architecture-graph.json`;
   `renderArchitectureViewerHtml(report)` returns HTML for a server response.
+  The Canvas viewer has Boundaries / Modules / Declarations granularity,
+  click-to-drill navigation, drag/wheel camera controls and a node inspector;
+  module edges are aggregated client-side from declaration-dependency edges.
   Browser assets are plain `.js`/`.css` next to `architecture-viewer.ts` in
   `src/core/api`; package build scripts copy them to `dist/core/api` via
   `scripts/copy-viewer-assets.mjs` (keep that step when editing build scripts).

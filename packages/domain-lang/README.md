@@ -80,7 +80,7 @@ Builder highlights:
 - `generateArchitectureReport(analysis)` emits `architecture.json` and
   `architecture.md` with boundary surfaces, boundary dependency graph,
   context-rich symbol dependencies, API/event catalogs and review signals
-- `generateArchitectureViewer(report)` emits a self-contained 2D `index.html`
+- `generateArchitectureViewer(report)` emits a self-contained 3D `index.html`
   and `architecture-graph.json`; `renderArchitectureViewerHtml(report)` returns
   the HTML string for server responses. Both are static and need no server
   framework or frontend dependency

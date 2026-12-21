@@ -1,8 +1,9 @@
 # Architecture viewer (experimental)
 
-The first viewer experiment turns an `ArchitectureReport` into a self-contained
-2D HTML view. It is a static snapshot: no server framework, backend runtime,
-CDN, or JavaScript dependencies are required.
+The viewer turns an `ArchitectureReport` into a self-contained 3D perspective
+HTML view. It is a static snapshot: no server framework, backend runtime, CDN,
+WebGL library, or JavaScript dependency is required. The scene is rendered with
+the Canvas 2D API and a small perspective/camera projection.
 
 ## CLI
 
@@ -45,31 +46,57 @@ const html = renderArchitectureViewerHtml(report);
 `buildArchitectureGraph(report)` exposes the browser projection separately from
 the detailed report. `architecture.json` remains the full fact source.
 
-## First-version views
+## Granularity and navigation
 
-### Overview
+The toolbar has a **Boundaries / Modules / Declarations** granularity control.
+Boundary and module nodes are clickable drill-down points.
 
-- One card per boundary
-- Card counts: modules, public types, exported APIs/events
-- Cross-boundary edges from `report.boundaryEdges`, labelled with reference
-  count and using the event/API classification as hover evidence
-- Signal badge count per boundary
-- Click a boundary card to drill down
+### Boundaries
 
-### Boundary detail
+- One glowing body per boundary, arranged on a 3D ring
+- Labels: boundary name, module count, public-type count; signal counts are
+  shown in the inspector and as an additional label line when present
+- Curved links from `report.boundaryEdges`, with reference count and
+  event/API classification in the hover tooltip
+- Click a boundary to move to its **Module** orbit
 
-- Module columns containing API nodes and declaration nodes
-- Public declaration nodes and exported API nodes get a distinct style
-- Edges from aggregated `declaration-dependency` graph edges
-- Default filter shows cross-module dependencies only; disable it to see
-  intra-module edges too
-- Search highlights matching declarations/APIs; in overview it matches
-  boundary names and their contents
-- `Public only` filter hides internal declarations and unexported APIs
+### Modules
+
+- Module bodies arranged on an orbit; select **Modules** while no boundary is
+  selected to see all modules across boundaries
+- Edges aggregate declaration dependencies into module→module references and
+  show the summed reference count
+- Click a module to move to its **Declaration** constellation
+- When inside a boundary, the inspector shows boundary facts and signals
+
+### Declarations
+
+- Declaration and API bodies grouped into module clusters on a 3D ellipse
+- Public declaration nodes and exported API nodes get an extra glow ring
+- Labels avoid each other; internal nodes still show their name on hover
+- Edges aggregate `declaration-dependency` graph edges
+- At boundary scope, cross-module edges are shown by default; disable
+  `Cross-module deps` to include intra-module links. Inside a module scope,
+  intra-module dependencies are always shown
+- `Public only` hides internal declarations and unexported APIs
+- Search highlights matching declarations/APIs; at boundary level it matches
+  boundary names and their contents; at module level it matches module paths
 - Click a declaration/API for an inspector with boundary/module, public state,
   reference counts, relation kinds and API endpoint/security details
-- Breadcrumb/back button returns to the overview
-- Shareable hash for a boundary: `index.html#boundary=sales`
+- Breadcrumb shows `All / boundary / module`; clicking a crumb changes scope
+
+### 3D interaction
+
+- Drag to orbit the camera (yaw and pitch)
+- Scroll to zoom
+- Double-click the canvas to reset camera orientation
+- The scene auto-rotates after a short idle period; disabled when the system
+  requests reduced motion
+- Luminous particles travel along edge curves to show direction
+- Deep links:
+  - `index.html#boundary=sales` opens the module orbit for `sales`
+  - `index.html#module=sales%2Fordering` opens the declaration constellation
+    for `sales/ordering`
 
 ## Server integration
 
@@ -127,9 +154,10 @@ nodes in this first version.
 
 ## Deliberate first-version limits
 
-- 2D only; no 3D/WebGL mode
-- no drag, pan/zoom controls or persisted custom layouts; use browser zoom/scroll
-- simple deterministic columns/rows, not a full graph-layout algorithm
+- 3D perspective scene rendered with Canvas 2D only (no WebGL, bloom pass or
+  Three.js); depth and glow are stylized rather than physically simulated
+- no pan controls, node dragging or persisted custom layouts
+- deterministic ring/ellipse/cluster layout, not a force-directed layout engine
 - no endpoint nodes or edge routing through modules
 - `architecture-graph.json` and `index.html` are snapshots; regenerate after
   schema changes

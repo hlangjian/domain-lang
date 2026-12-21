@@ -412,16 +412,18 @@ full report schema and signal definitions.
 
 ## Architecture viewer
 
-`generateArchitectureViewer(report)` returns a self-contained 2D
+`generateArchitectureViewer(report)` returns a self-contained 3D perspective
 `index.html` and `architecture-graph.json`. The HTML embeds CSS, client script
 and report data; it has no frontend dependency and makes no external requests.
 `renderArchitectureViewerHtml(report)` returns the HTML string directly for a
 server response.
 
-The first view is a boundary overview with cross-boundary reference counts,
-signal badges and exported/public counts. Clicking a boundary shows module
-columns containing declarations and APIs, aggregated cross-module dependency
-edges, search, a public-only filter and a node inspector. Use
+The toolbar switches between **Boundaries / Modules / Declarations** granularity.
+The boundary view is a 3D ring with cross-boundary reference counts; clicking a
+boundary opens its module orbit, and clicking a module opens its declaration
+constellation. The declaration view supports aggregated dependency edges,
+search, public-only and cross-module filters and a node inspector. Drag orbits
+the camera, scroll zooms, and the canvas auto-rotates after idle. Use
 `--out dir` with the `view` CLI command. See
 [ARCHITECTURE-VIEWER.md](ARCHITECTURE-VIEWER.md) for server integration and
 deliberate first-version limits.
