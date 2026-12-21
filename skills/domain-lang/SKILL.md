@@ -13,10 +13,10 @@ Work from the repository root.
   - `src/schema/` — TypeScript builders (`model`, `enumeration`, `union`,
     `alias`, `service`, `endpoint`, `api`, ...) and `Infer`
   - `src/core/` — Domain IR, analyzer, incremental analyzer, TypeScript
-    generator, OpenAPI 3.2 generator, architecture report
+    generator, OpenAPI 3.2 generator, architecture report and 2D viewer
   - `src/cli.ts` — `domain-lang` CLI
-  - `test/` — all tests; `examples/` — TS examples, generated OpenAPI and architecture report
-- `docs/` — code-first, OpenAPI, architecture report notes and publishing.
+  - `test/` — all tests; `examples/` — TS examples, generated OpenAPI, architecture report and viewer
+- `docs/` — code-first, OpenAPI, architecture report/viewer notes and publishing.
 - `scripts/` — npm release checks.
 
 domain-lang is **TypeScript builder first**. There is no `.domain` DSL, LSP,
@@ -37,6 +37,7 @@ pnpm test
 pnpm check
 pnpm generate:api-openapi
 pnpm generate:architecture-report
+pnpm generate:architecture-viewer
 ```
 
 Direct CLI (after build):
@@ -46,6 +47,7 @@ node packages/domain-lang/dist/cli.js check --schema packages/domain-lang/exampl
 node packages/domain-lang/dist/cli.js gen --schema packages/domain-lang/examples/order-flow.ts --out generated --target typescript
 node packages/domain-lang/dist/cli.js openapi --schema packages/domain-lang/examples/order-api.ts --out generated-openapi --api-version 0.1.0
 node packages/domain-lang/dist/cli.js report --schema packages/domain-lang/examples/order-flow.ts --out generated-architecture
+node packages/domain-lang/dist/cli.js view --schema packages/domain-lang/examples/order-flow.ts --out generated-architecture-viewer
 ```
 
 Turbo `typecheck` depends on `build` so examples can self-import the package
@@ -104,6 +106,13 @@ name `domain-lang` and resolve `dist` types. `test` depends on
   model. Signals (`boundary-cycle`, `unexported-api`,
   `duplicate-declaration-name`, `duplicate-api-name`) are review candidates,
   not errors.
+- The experimental 2D viewer is a pure projection of `ArchitectureReport`:
+  `buildArchitectureGraph(report)` and `generateArchitectureViewer(report)`
+  return self-contained `index.html` + `architecture-graph.json`;
+  `renderArchitectureViewerHtml(report)` returns HTML for a server response.
+  Browser assets are plain `.js`/`.css` next to `architecture-viewer.ts` in
+  `src/core/api`; package build scripts copy them to `dist/core/api` via
+  `scripts/copy-viewer-assets.mjs` (keep that step when editing build scripts).
 - `generateOpenApi32` throws for shapes it cannot faithfully map (same-status
   response branches with different headers, mixed body/no-body, `Accept` /
   `Authorization` header params). Don't weaken this silently.
@@ -122,11 +131,13 @@ name `domain-lang` and resolve `dist` types. `test` depends on
 1. Edit `packages/domain-lang/src` and tests under `packages/domain-lang/test/`.
 2. If examples or the OpenAPI generator change, run `pnpm generate:api-openapi`.
 3. If the report schema or examples change, run `pnpm generate:architecture-report`.
-4. Run `pnpm build` and `pnpm check`.
-5. Keep `README.md`, `docs/CODE-FIRST.md`, `docs/OPENAPI-3.2-EXPERIMENT.md`,
-   `docs/ARCHITECTURE-REPORT.md`
+4. If the viewer/client assets or report projection change, run
+   `pnpm generate:architecture-viewer`.
+5. Run `pnpm build` and `pnpm check`.
+6. Keep `README.md`, `docs/CODE-FIRST.md`, `docs/OPENAPI-3.2-EXPERIMENT.md`,
+   `docs/ARCHITECTURE-REPORT.md`, `docs/ARCHITECTURE-VIEWER.md`
    accurate; no `.domain`/Langium claims and no references to removed packages.
-6. Clean `node_modules`, `dist`, `tmp`, `.turbo` when finishing a task.
+7. Clean `node_modules`, `dist`, `tmp`, `.turbo` when finishing a task.
 
 ## Current limitations / backlog
 

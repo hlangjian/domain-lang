@@ -30,9 +30,9 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
-    "prepare": "tsc -p tsconfig.build.json",
-    "prepack": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node scripts/copy-viewer-assets.mjs",
+    "prepare": "tsc -p tsconfig.build.json && node scripts/copy-viewer-assets.mjs",
+    "prepack": "tsc -p tsconfig.build.json && node scripts/copy-viewer-assets.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --maxWorkers=1"
   },

@@ -14,6 +14,7 @@ domain-lang check --schema model.ts
 domain-lang gen --schema model.ts --out generated --target typescript
 domain-lang openapi --schema model.ts --out generated-openapi --api-version 0.1.0
 domain-lang report --schema model.ts --out architecture
+domain-lang view --schema model.ts --out architecture-viewer
 ```
 
 The schema module default-exports a `DomainProgramIR` from `defineProgram`.
@@ -32,11 +33,13 @@ import {
   analyzeProgram,
   api,
   apiKeySecurity,
+  buildArchitectureGraph,
   defineBoundary,
   defineModule,
   defineProgram,
   endpoint,
   generateArchitectureReport,
+  generateArchitectureViewer,
   generateOpenApi32,
   generateTypeScript,
   model,
@@ -77,6 +80,10 @@ Builder highlights:
 - `generateArchitectureReport(analysis)` emits `architecture.json` and
   `architecture.md` with boundary surfaces, boundary dependency graph,
   context-rich symbol dependencies, API/event catalogs and review signals
+- `generateArchitectureViewer(report)` emits a self-contained 2D `index.html`
+  and `architecture-graph.json`; `renderArchitectureViewerHtml(report)` returns
+  the HTML string for server responses. Both are static and need no server
+  framework or frontend dependency
 
 See the repository [README](https://github.com/hlangjian/domain-lang#readme)
 and [code-first guide](https://github.com/hlangjian/domain-lang/blob/main/docs/CODE-FIRST.md)

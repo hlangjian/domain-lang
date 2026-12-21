@@ -1,0 +1,684 @@
+{
+  "formatVersion": 1,
+  "nodes": [
+    {
+      "id": "boundary:fulfillment",
+      "kind": "boundary",
+      "label": "fulfillment",
+      "boundary": "fulfillment"
+    },
+    {
+      "id": "boundary:sales",
+      "kind": "boundary",
+      "label": "sales",
+      "boundary": "sales"
+    },
+    {
+      "id": "module:fulfillment/shipping",
+      "kind": "module",
+      "label": "fulfillment/shipping",
+      "boundary": "fulfillment",
+      "module": "fulfillment/shipping"
+    },
+    {
+      "id": "module:sales/ordering",
+      "kind": "module",
+      "label": "sales/ordering",
+      "boundary": "sales",
+      "module": "sales/ordering"
+    },
+    {
+      "id": "module:sales/pricing",
+      "kind": "module",
+      "label": "sales/pricing",
+      "boundary": "sales",
+      "module": "sales/pricing"
+    },
+    {
+      "id": "declaration:fulfillment/shipping#ShipmentPlan",
+      "kind": "declaration",
+      "label": "ShipmentPlan",
+      "boundary": "fulfillment",
+      "module": "fulfillment/shipping",
+      "public": false,
+      "declarationKind": "model",
+      "inbound": 1,
+      "outbound": 3
+    },
+    {
+      "id": "declaration:fulfillment/shipping#ShipmentPlanning",
+      "kind": "declaration",
+      "label": "ShipmentPlanning",
+      "boundary": "fulfillment",
+      "module": "fulfillment/shipping",
+      "public": false,
+      "declarationKind": "service",
+      "inbound": 0,
+      "outbound": 4
+    },
+    {
+      "id": "declaration:fulfillment/shipping#WarehouseId",
+      "kind": "declaration",
+      "label": "WarehouseId",
+      "boundary": "fulfillment",
+      "module": "fulfillment/shipping",
+      "public": false,
+      "declarationKind": "typeAlias",
+      "inbound": 3,
+      "outbound": 0
+    },
+    {
+      "id": "declaration:fulfillment/shipping#WarehouseUnavailable",
+      "kind": "declaration",
+      "label": "WarehouseUnavailable",
+      "boundary": "fulfillment",
+      "module": "fulfillment/shipping",
+      "public": false,
+      "declarationKind": "error",
+      "inbound": 1,
+      "outbound": 1
+    },
+    {
+      "id": "declaration:sales/ordering#Cancellation",
+      "kind": "declaration",
+      "label": "Cancellation",
+      "boundary": "sales",
+      "module": "sales/ordering",
+      "public": false,
+      "declarationKind": "model",
+      "inbound": 1,
+      "outbound": 0
+    },
+    {
+      "id": "declaration:sales/ordering#CustomerId",
+      "kind": "declaration",
+      "label": "CustomerId",
+      "boundary": "sales",
+      "module": "sales/ordering",
+      "public": true,
+      "declarationKind": "typeAlias",
+      "inbound": 4,
+      "outbound": 0
+    },
+    {
+      "id": "declaration:sales/ordering#CustomerNotFound",
+      "kind": "declaration",
+      "label": "CustomerNotFound",
+      "boundary": "sales",
+      "module": "sales/ordering",
+      "public": false,
+      "declarationKind": "error",
+      "inbound": 2,
+      "outbound": 1
+    },
+    {
+      "id": "declaration:sales/ordering#Order",
+      "kind": "declaration",
+      "label": "Order",
+      "boundary": "sales",
+      "module": "sales/ordering",
+      "public": false,
+      "declarationKind": "model",
+      "inbound": 0,
+      "outbound": 5
+    },
+    {
+      "id": "declaration:sales/ordering#OrderChannel",
+      "kind": "declaration",
+      "label": "OrderChannel",
+      "boundary": "sales",
+      "module": "sales/ordering",
+      "public": true,
+      "declarationKind": "enum",
+      "inbound": 2,
+      "outbound": 0
+    },
+    {
+      "id": "declaration:sales/ordering#OrderConfirmation",
+      "kind": "declaration",
+      "label": "OrderConfirmation",
+      "boundary": "sales",
+      "module": "sales/ordering",
+      "public": false,
+      "declarationKind": "model",
+      "inbound": 1,
+      "outbound": 2
+    },
+    {
+      "id": "declaration:sales/ordering#OrderId",
+      "kind": "declaration",
+      "label": "OrderId",
+      "boundary": "sales",
+      "module": "sales/ordering",
+      "public": true,
+      "declarationKind": "typeAlias",
+      "inbound": 7,
+      "outbound": 0
+    },
+    {
+      "id": "declaration:sales/ordering#OrderLine",
+      "kind": "declaration",
+      "label": "OrderLine",
+      "boundary": "sales",
+      "module": "sales/ordering",
+      "public": true,
+      "declarationKind": "model",
+      "inbound": 3,
+      "outbound": 2
+    },
+    {
+      "id": "declaration:sales/ordering#OrderLineDraft",
+      "kind": "declaration",
+      "label": "OrderLineDraft",
+      "boundary": "sales",
+      "module": "sales/ordering",
+      "public": false,
+      "declarationKind": "model",
+      "inbound": 1,
+      "outbound": 1
+    },
+    {
+      "id": "declaration:sales/ordering#OrderPlacement",
+      "kind": "declaration",
+      "label": "OrderPlacement",
+      "boundary": "sales",
+      "module": "sales/ordering",
+      "public": false,
+      "declarationKind": "service",
+      "inbound": 0,
+      "outbound": 7
+    },
+    {
+      "id": "declaration:sales/ordering#OrderStatus",
+      "kind": "declaration",
+      "label": "OrderStatus",
+      "boundary": "sales",
+      "module": "sales/ordering",
+      "public": false,
+      "declarationKind": "union",
+      "inbound": 1,
+      "outbound": 2
+    },
+    {
+      "id": "declaration:sales/ordering#OrderSubmitted",
+      "kind": "declaration",
+      "label": "OrderSubmitted",
+      "boundary": "sales",
+      "module": "sales/ordering",
+      "public": true,
+      "declarationKind": "event",
+      "inbound": 0,
+      "outbound": 5
+    },
+    {
+      "id": "declaration:sales/ordering#OutOfStock",
+      "kind": "declaration",
+      "label": "OutOfStock",
+      "boundary": "sales",
+      "module": "sales/ordering",
+      "public": false,
+      "declarationKind": "error",
+      "inbound": 1,
+      "outbound": 1
+    },
+    {
+      "id": "declaration:sales/ordering#PaymentRequest",
+      "kind": "declaration",
+      "label": "PaymentRequest",
+      "boundary": "sales",
+      "module": "sales/ordering",
+      "public": false,
+      "declarationKind": "model",
+      "inbound": 1,
+      "outbound": 2
+    },
+    {
+      "id": "declaration:sales/ordering#PlaceOrderResult",
+      "kind": "declaration",
+      "label": "PlaceOrderResult",
+      "boundary": "sales",
+      "module": "sales/ordering",
+      "public": false,
+      "declarationKind": "union",
+      "inbound": 1,
+      "outbound": 2
+    },
+    {
+      "id": "declaration:sales/ordering#Placement",
+      "kind": "declaration",
+      "label": "Placement",
+      "boundary": "sales",
+      "module": "sales/ordering",
+      "public": false,
+      "declarationKind": "model",
+      "inbound": 1,
+      "outbound": 0
+    },
+    {
+      "id": "declaration:sales/ordering#Sku",
+      "kind": "declaration",
+      "label": "Sku",
+      "boundary": "sales",
+      "module": "sales/ordering",
+      "public": true,
+      "declarationKind": "typeAlias",
+      "inbound": 3,
+      "outbound": 0
+    },
+    {
+      "id": "declaration:sales/pricing#Currency",
+      "kind": "declaration",
+      "label": "Currency",
+      "boundary": "sales",
+      "module": "sales/pricing",
+      "public": true,
+      "declarationKind": "enum",
+      "inbound": 1,
+      "outbound": 0
+    },
+    {
+      "id": "declaration:sales/pricing#Money",
+      "kind": "declaration",
+      "label": "Money",
+      "boundary": "sales",
+      "module": "sales/pricing",
+      "public": true,
+      "declarationKind": "model",
+      "inbound": 4,
+      "outbound": 1
+    }
+  ],
+  "edges": [
+    {
+      "id": "boundary-dependency:fulfillment->sales",
+      "kind": "boundary-dependency",
+      "from": "boundary:fulfillment",
+      "to": "boundary:sales",
+      "count": 3,
+      "viaEvents": [
+        "sales/ordering#OrderSubmitted"
+      ],
+      "viaApis": []
+    },
+    {
+      "id": "declaration-dependency:declaration:fulfillment/shipping#ShipmentPlan->declaration:fulfillment/shipping#WarehouseId",
+      "kind": "declaration-dependency",
+      "from": "declaration:fulfillment/shipping#ShipmentPlan",
+      "to": "declaration:fulfillment/shipping#WarehouseId",
+      "count": 1,
+      "relationKinds": [
+        "field"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:fulfillment/shipping#ShipmentPlan->declaration:sales/ordering#OrderId",
+      "kind": "declaration-dependency",
+      "from": "declaration:fulfillment/shipping#ShipmentPlan",
+      "to": "declaration:sales/ordering#OrderId",
+      "count": 1,
+      "relationKinds": [
+        "field"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:fulfillment/shipping#ShipmentPlan->declaration:sales/ordering#OrderLine",
+      "kind": "declaration-dependency",
+      "from": "declaration:fulfillment/shipping#ShipmentPlan",
+      "to": "declaration:sales/ordering#OrderLine",
+      "count": 1,
+      "relationKinds": [
+        "field"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:fulfillment/shipping#ShipmentPlanning->declaration:fulfillment/shipping#ShipmentPlan",
+      "kind": "declaration-dependency",
+      "from": "declaration:fulfillment/shipping#ShipmentPlanning",
+      "to": "declaration:fulfillment/shipping#ShipmentPlan",
+      "count": 1,
+      "relationKinds": [
+        "operationResult"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:fulfillment/shipping#ShipmentPlanning->declaration:fulfillment/shipping#WarehouseId",
+      "kind": "declaration-dependency",
+      "from": "declaration:fulfillment/shipping#ShipmentPlanning",
+      "to": "declaration:fulfillment/shipping#WarehouseId",
+      "count": 1,
+      "relationKinds": [
+        "operationParam"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:fulfillment/shipping#ShipmentPlanning->declaration:fulfillment/shipping#WarehouseUnavailable",
+      "kind": "declaration-dependency",
+      "from": "declaration:fulfillment/shipping#ShipmentPlanning",
+      "to": "declaration:fulfillment/shipping#WarehouseUnavailable",
+      "count": 1,
+      "relationKinds": [
+        "operationError"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:fulfillment/shipping#ShipmentPlanning->declaration:sales/ordering#OrderId",
+      "kind": "declaration-dependency",
+      "from": "declaration:fulfillment/shipping#ShipmentPlanning",
+      "to": "declaration:sales/ordering#OrderId",
+      "count": 1,
+      "relationKinds": [
+        "operationParam"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:fulfillment/shipping#WarehouseUnavailable->declaration:fulfillment/shipping#WarehouseId",
+      "kind": "declaration-dependency",
+      "from": "declaration:fulfillment/shipping#WarehouseUnavailable",
+      "to": "declaration:fulfillment/shipping#WarehouseId",
+      "count": 1,
+      "relationKinds": [
+        "field"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:sales/ordering#CustomerNotFound->declaration:sales/ordering#CustomerId",
+      "kind": "declaration-dependency",
+      "from": "declaration:sales/ordering#CustomerNotFound",
+      "to": "declaration:sales/ordering#CustomerId",
+      "count": 1,
+      "relationKinds": [
+        "field"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:sales/ordering#Order->declaration:sales/ordering#CustomerId",
+      "kind": "declaration-dependency",
+      "from": "declaration:sales/ordering#Order",
+      "to": "declaration:sales/ordering#CustomerId",
+      "count": 1,
+      "relationKinds": [
+        "field"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:sales/ordering#Order->declaration:sales/ordering#OrderChannel",
+      "kind": "declaration-dependency",
+      "from": "declaration:sales/ordering#Order",
+      "to": "declaration:sales/ordering#OrderChannel",
+      "count": 1,
+      "relationKinds": [
+        "field"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:sales/ordering#Order->declaration:sales/ordering#OrderId",
+      "kind": "declaration-dependency",
+      "from": "declaration:sales/ordering#Order",
+      "to": "declaration:sales/ordering#OrderId",
+      "count": 1,
+      "relationKinds": [
+        "field"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:sales/ordering#Order->declaration:sales/ordering#OrderLine",
+      "kind": "declaration-dependency",
+      "from": "declaration:sales/ordering#Order",
+      "to": "declaration:sales/ordering#OrderLine",
+      "count": 1,
+      "relationKinds": [
+        "field"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:sales/ordering#Order->declaration:sales/ordering#OrderStatus",
+      "kind": "declaration-dependency",
+      "from": "declaration:sales/ordering#Order",
+      "to": "declaration:sales/ordering#OrderStatus",
+      "count": 1,
+      "relationKinds": [
+        "field"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:sales/ordering#OrderConfirmation->declaration:sales/ordering#OrderId",
+      "kind": "declaration-dependency",
+      "from": "declaration:sales/ordering#OrderConfirmation",
+      "to": "declaration:sales/ordering#OrderId",
+      "count": 1,
+      "relationKinds": [
+        "field"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:sales/ordering#OrderConfirmation->declaration:sales/pricing#Money",
+      "kind": "declaration-dependency",
+      "from": "declaration:sales/ordering#OrderConfirmation",
+      "to": "declaration:sales/pricing#Money",
+      "count": 1,
+      "relationKinds": [
+        "field"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:sales/ordering#OrderLine->declaration:sales/ordering#Sku",
+      "kind": "declaration-dependency",
+      "from": "declaration:sales/ordering#OrderLine",
+      "to": "declaration:sales/ordering#Sku",
+      "count": 1,
+      "relationKinds": [
+        "field"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:sales/ordering#OrderLine->declaration:sales/pricing#Money",
+      "kind": "declaration-dependency",
+      "from": "declaration:sales/ordering#OrderLine",
+      "to": "declaration:sales/pricing#Money",
+      "count": 1,
+      "relationKinds": [
+        "field"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:sales/ordering#OrderLineDraft->declaration:sales/ordering#Sku",
+      "kind": "declaration-dependency",
+      "from": "declaration:sales/ordering#OrderLineDraft",
+      "to": "declaration:sales/ordering#Sku",
+      "count": 1,
+      "relationKinds": [
+        "field"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:sales/ordering#OrderPlacement->declaration:sales/ordering#CustomerId",
+      "kind": "declaration-dependency",
+      "from": "declaration:sales/ordering#OrderPlacement",
+      "to": "declaration:sales/ordering#CustomerId",
+      "count": 1,
+      "relationKinds": [
+        "operationParam"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:sales/ordering#OrderPlacement->declaration:sales/ordering#CustomerNotFound",
+      "kind": "declaration-dependency",
+      "from": "declaration:sales/ordering#OrderPlacement",
+      "to": "declaration:sales/ordering#CustomerNotFound",
+      "count": 2,
+      "relationKinds": [
+        "operationError"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:sales/ordering#OrderPlacement->declaration:sales/ordering#OrderId",
+      "kind": "declaration-dependency",
+      "from": "declaration:sales/ordering#OrderPlacement",
+      "to": "declaration:sales/ordering#OrderId",
+      "count": 1,
+      "relationKinds": [
+        "operationParam"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:sales/ordering#OrderPlacement->declaration:sales/ordering#OrderLineDraft",
+      "kind": "declaration-dependency",
+      "from": "declaration:sales/ordering#OrderPlacement",
+      "to": "declaration:sales/ordering#OrderLineDraft",
+      "count": 1,
+      "relationKinds": [
+        "operationParam"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:sales/ordering#OrderPlacement->declaration:sales/ordering#OutOfStock",
+      "kind": "declaration-dependency",
+      "from": "declaration:sales/ordering#OrderPlacement",
+      "to": "declaration:sales/ordering#OutOfStock",
+      "count": 1,
+      "relationKinds": [
+        "operationError"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:sales/ordering#OrderPlacement->declaration:sales/ordering#PlaceOrderResult",
+      "kind": "declaration-dependency",
+      "from": "declaration:sales/ordering#OrderPlacement",
+      "to": "declaration:sales/ordering#PlaceOrderResult",
+      "count": 1,
+      "relationKinds": [
+        "operationResult"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:sales/ordering#OrderStatus->declaration:sales/ordering#Cancellation",
+      "kind": "declaration-dependency",
+      "from": "declaration:sales/ordering#OrderStatus",
+      "to": "declaration:sales/ordering#Cancellation",
+      "count": 1,
+      "relationKinds": [
+        "variantPayload"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:sales/ordering#OrderStatus->declaration:sales/ordering#Placement",
+      "kind": "declaration-dependency",
+      "from": "declaration:sales/ordering#OrderStatus",
+      "to": "declaration:sales/ordering#Placement",
+      "count": 1,
+      "relationKinds": [
+        "variantPayload"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:sales/ordering#OrderSubmitted->declaration:sales/ordering#CustomerId",
+      "kind": "declaration-dependency",
+      "from": "declaration:sales/ordering#OrderSubmitted",
+      "to": "declaration:sales/ordering#CustomerId",
+      "count": 1,
+      "relationKinds": [
+        "field"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:sales/ordering#OrderSubmitted->declaration:sales/ordering#OrderChannel",
+      "kind": "declaration-dependency",
+      "from": "declaration:sales/ordering#OrderSubmitted",
+      "to": "declaration:sales/ordering#OrderChannel",
+      "count": 1,
+      "relationKinds": [
+        "field"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:sales/ordering#OrderSubmitted->declaration:sales/ordering#OrderId",
+      "kind": "declaration-dependency",
+      "from": "declaration:sales/ordering#OrderSubmitted",
+      "to": "declaration:sales/ordering#OrderId",
+      "count": 1,
+      "relationKinds": [
+        "field"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:sales/ordering#OrderSubmitted->declaration:sales/ordering#OrderLine",
+      "kind": "declaration-dependency",
+      "from": "declaration:sales/ordering#OrderSubmitted",
+      "to": "declaration:sales/ordering#OrderLine",
+      "count": 1,
+      "relationKinds": [
+        "field"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:sales/ordering#OrderSubmitted->declaration:sales/pricing#Money",
+      "kind": "declaration-dependency",
+      "from": "declaration:sales/ordering#OrderSubmitted",
+      "to": "declaration:sales/pricing#Money",
+      "count": 1,
+      "relationKinds": [
+        "field"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:sales/ordering#OutOfStock->declaration:sales/ordering#Sku",
+      "kind": "declaration-dependency",
+      "from": "declaration:sales/ordering#OutOfStock",
+      "to": "declaration:sales/ordering#Sku",
+      "count": 1,
+      "relationKinds": [
+        "field"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:sales/ordering#PaymentRequest->declaration:sales/ordering#OrderId",
+      "kind": "declaration-dependency",
+      "from": "declaration:sales/ordering#PaymentRequest",
+      "to": "declaration:sales/ordering#OrderId",
+      "count": 1,
+      "relationKinds": [
+        "field"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:sales/ordering#PaymentRequest->declaration:sales/pricing#Money",
+      "kind": "declaration-dependency",
+      "from": "declaration:sales/ordering#PaymentRequest",
+      "to": "declaration:sales/pricing#Money",
+      "count": 1,
+      "relationKinds": [
+        "field"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:sales/ordering#PlaceOrderResult->declaration:sales/ordering#OrderConfirmation",
+      "kind": "declaration-dependency",
+      "from": "declaration:sales/ordering#PlaceOrderResult",
+      "to": "declaration:sales/ordering#OrderConfirmation",
+      "count": 1,
+      "relationKinds": [
+        "variantPayload"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:sales/ordering#PlaceOrderResult->declaration:sales/ordering#PaymentRequest",
+      "kind": "declaration-dependency",
+      "from": "declaration:sales/ordering#PlaceOrderResult",
+      "to": "declaration:sales/ordering#PaymentRequest",
+      "count": 1,
+      "relationKinds": [
+        "variantPayload"
+      ]
+    },
+    {
+      "id": "declaration-dependency:declaration:sales/pricing#Money->declaration:sales/pricing#Currency",
+      "kind": "declaration-dependency",
+      "from": "declaration:sales/pricing#Money",
+      "to": "declaration:sales/pricing#Currency",
+      "count": 1,
+      "relationKinds": [
+        "field"
+      ]
+    }
+  ]
+}

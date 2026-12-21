@@ -11,6 +11,7 @@
     "check": "turbo run typecheck test",
     "generate:api-openapi": "pnpm --filter domain-lang build && node packages/domain-lang/dist/cli.js openapi --schema packages/domain-lang/examples/order-api.ts --out packages/domain-lang/examples/openapi --api-version 0.1.0",
     "generate:architecture-report": "pnpm --filter domain-lang build && node packages/domain-lang/dist/cli.js report --schema packages/domain-lang/examples/order-flow.ts --out packages/domain-lang/examples/architecture",
+    "generate:architecture-viewer": "pnpm --filter domain-lang build && node packages/domain-lang/dist/cli.js view --schema packages/domain-lang/examples/order-flow.ts --out packages/domain-lang/examples/architecture-viewer",
     "release:pack": "node scripts/release-npm.mjs pack"
   },
   "devDependencies": {
