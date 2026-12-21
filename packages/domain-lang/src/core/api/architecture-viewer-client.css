@@ -254,6 +254,7 @@ button:disabled {
   height: 100%;
   outline: none;
   touch-action: none;
+  cursor: grab;
 }
 
 .scene-caption {
@@ -331,6 +332,55 @@ button:disabled {
   color: #e2e8f0;
   font-size: 11px;
   pointer-events: none;
+}
+
+.scene-actions {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid rgba(78, 99, 158, 0.36);
+  border-radius: 10px;
+  background: rgba(5, 11, 28, 0.76);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
+}
+
+.scene-actions button {
+  min-width: 26px;
+  height: 25px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #a9bbdf;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.scene-actions button:hover {
+  border-color: rgba(129, 140, 248, 0.5);
+  background: rgba(79, 70, 229, 0.2);
+  color: #f1f5ff;
+}
+
+.spin-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 5px;
+  color: #91a6ce;
+  cursor: pointer;
+  font-size: 10px;
+  user-select: none;
+}
+
+.spin-toggle input {
+  accent-color: #818cf8;
 }
 
 .inspector {

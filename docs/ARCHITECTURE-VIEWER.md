@@ -54,6 +54,7 @@ Boundary and module nodes are clickable drill-down points.
 ### Boundaries
 
 - One glowing body per boundary, arranged on a 3D ring
+- Ringed "planet" styling plus a faint orbital guide and travelling glint
 - Labels: boundary name, module count, public-type count; signal counts are
   shown in the inspector and as an additional label line when present
 - Curved links from `report.boundaryEdges`, with reference count and
@@ -64,6 +65,7 @@ Boundary and module nodes are clickable drill-down points.
 
 - Module bodies arranged on an orbit; select **Modules** while no boundary is
   selected to see all modules across boundaries
+- Faint orbit guide ring makes the spatial layout easier to read
 - Edges aggregate declaration dependencies into module→module references and
   show the summed reference count
 - Click a module to move to its **Declaration** constellation
@@ -72,9 +74,12 @@ Boundary and module nodes are clickable drill-down points.
 ### Declarations
 
 - Declaration and API bodies grouped into module clusters on a 3D ellipse
+- Each cluster gets its own faint colored guide ring
 - Public declaration nodes and exported API nodes get an extra glow ring
 - Labels avoid each other; internal nodes still show their name on hover
 - Edges aggregate `declaration-dependency` graph edges
+- Edge colors blend their endpoint module colors; related edges brighten on
+  hover and unrelated nodes/edges recede
 - At boundary scope, cross-module edges are shown by default; disable
   `Cross-module deps` to include intra-module links. Inside a module scope,
   intra-module dependencies are always shown
@@ -91,8 +96,17 @@ Boundary and module nodes are clickable drill-down points.
 - Scroll to zoom
 - Double-click the canvas to reset camera orientation
 - The scene auto-rotates after a short idle period; disabled when the system
-  requests reduced motion
-- Luminous particles travel along edge curves to show direction
+  requests reduced motion; the `Orbit` checkbox toggles it manually
+- `+` / `−` zoom buttons, `Reset` restores the camera; the wheel and
+  double-click still work
+- Hovering a node highlights its neighborhood; moving the pointer away restores
+  the full scene
+- `Esc` clears the selected node
+- Luminous particles with fading trails travel along edge curves to show
+  direction
+- Depth fades distant nodes slightly; starfield twinkles and a guide glint
+  moves around the orbit
+- Searching updates the caption with `matched/total` counts
 - Deep links:
   - `index.html#boundary=sales` opens the module orbit for `sales`
   - `index.html#module=sales%2Fordering` opens the declaration constellation

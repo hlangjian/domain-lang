@@ -72,7 +72,8 @@
     hovered: null,
     query: "",
     publicOnly: false,
-    crossModuleOnly: true
+    crossModuleOnly: true,
+    autoRotate: true
   };
 
   var initialHash = "";
@@ -124,10 +125,16 @@
     '    <div class="scene-caption" id="scene-caption"></div>',
     '    <div class="scene-legend"><span class="legend-dot boundary-dot"></span>boundary <span class="legend-dot module-dot"></span>module <span class="legend-dot public-dot"></span>public <span class="legend-dot api-dot"></span>API</div>',
     '    <div class="scene-tooltip" id="scene-tooltip"></div>',
+    '    <div class="scene-actions" role="group" aria-label="Camera controls">',
+    '      <button id="zoom-in" type="button" title="Zoom in" aria-label="Zoom in">+</button>',
+    '      <button id="zoom-out" type="button" title="Zoom out" aria-label="Zoom out">−</button>',
+    '      <button id="reset-view" type="button" title="Reset camera">Reset</button>',
+    '      <label class="spin-toggle" title="Auto-rotate when idle"><input id="auto-rotate" type="checkbox" checked> Orbit</label>',
+    "    </div>",
     "  </section>",
     '  <aside class="inspector" id="inspector" aria-label="Details"></aside>',
     "</main>",
-    '<footer class="footer">Drag to orbit · scroll to zoom · click a node. Read-only static preview; all data is embedded.</footer>'
+    '<footer class="footer">Drag to orbit · scroll or buttons to zoom · click a node · Esc clears selection. Read-only static preview; all data is embedded.</footer>'
   ].join("\n");
   app.classList.add("architecture-app");
   app.innerHTML = appMarkup;
@@ -146,6 +153,10 @@
   var canvas = document.getElementById("scene-canvas");
   var sceneCaption = document.getElementById("scene-caption");
   var sceneTooltip = document.getElementById("scene-tooltip");
+  var zoomInButton = document.getElementById("zoom-in");
+  var zoomOutButton = document.getElementById("zoom-out");
+  var resetViewButton = document.getElementById("reset-view");
+  var autoRotateInput = document.getElementById("auto-rotate");
   var inspector = document.getElementById("inspector");
   var ctx = canvas ? canvas.getContext("2d") : null;
 
@@ -163,6 +174,7 @@
   var prefersReducedMotion =
     typeof window.matchMedia === "function" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (prefersReducedMotion) state.autoRotate = false;
 
   function html(tag, className, text) {
     var element = document.createElement(tag);
@@ -213,6 +225,18 @@
   function rgba(color, alpha) {
     var rgb = hexToRgb(color);
     return "rgba(" + rgb.r + ", " + rgb.g + ", " + rgb.b + ", " + alpha + ")";
+  }
+
+  function mixColors(left, right, amount) {
+    var a = hexToRgb(left);
+    var b = hexToRgb(right);
+    function channel(value) {
+      return Math.round(value).toString(16).padStart(2, "0");
+    }
+    return "#" +
+      channel(a.r + (b.r - a.r) * amount) +
+      channel(a.g + (b.g - a.g) * amount) +
+      channel(a.b + (b.b - a.b) * amount);
   }
 
   function ringPoint(index, count, radius) {
@@ -504,11 +528,53 @@
         z: mid.z + (dx / length) * side
       };
     });
+    var guides = [];
+    if ((state.level === "boundary" || state.level === "module") && nodes.length > 1) {
+      guides.push({
+        center: { x: 0, y: 0, z: 0 },
+        radius: state.level === "boundary" ? 205 : 215,
+        color: state.level === "boundary" ? "#7787da" : "#3ea9c0",
+        alpha: 0.16
+      });
+    } else if (state.level === "declaration") {
+      var guideGroups = new Map();
+      nodes.forEach(function (node) {
+        var key = node.module || "(unscoped)";
+        var group = guideGroups.get(key) || [];
+        group.push(node);
+        guideGroups.set(key, group);
+      });
+      guideGroups.forEach(function (group, key) {
+        var sx = 0;
+        var sz = 0;
+        group.forEach(function (node) {
+          var point = positions.get(node.id);
+          sx += point.x;
+          sz += point.z;
+        });
+        var cx = sx / group.length;
+        var cz = sz / group.length;
+        var radius = 0;
+        group.forEach(function (node) {
+          var point = positions.get(node.id);
+          radius = Math.max(radius, Math.hypot(point.x - cx, point.z - cz));
+        });
+        if (radius > 12) {
+          guides.push({
+            center: { x: cx, y: 0, z: cz },
+            radius: radius + 18,
+            color: moduleColors.get(key) || "#7d8de0",
+            alpha: 0.13
+          });
+        }
+      });
+    }
     return {
       level: state.level,
       nodes: nodes,
       edges: edges,
       positions: positions,
+      guides: guides,
       nodeById: new Map(nodes.map(function (node) { return [node.id, node]; }))
     };
   }
@@ -587,6 +653,48 @@
     ctx.restore();
   }
 
+  function drawGuides(time) {
+    if (!scene || !scene.guides) return;
+    scene.guides.forEach(function (guide, guideIndex) {
+      var segments = 72;
+      ctx.save();
+      ctx.strokeStyle = rgba(guide.color, guide.alpha);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (var step = 0; step <= segments; step++) {
+        var angle = (step / segments) * Math.PI * 2;
+        var point = projectWorld({
+          x: guide.center.x + Math.cos(angle) * guide.radius,
+          y: guide.center.y,
+          z: guide.center.z + Math.sin(angle) * guide.radius
+        });
+        if (step === 0) ctx.moveTo(point.x, point.y);
+        else ctx.lineTo(point.x, point.y);
+      }
+      ctx.stroke();
+
+      var glintAngle = time * 0.00012 * (guideIndex % 2 === 0 ? 1 : -1) + guideIndex;
+      var glintPoint = projectWorld({
+        x: guide.center.x + Math.cos(glintAngle) * guide.radius,
+        y: guide.center.y,
+        z: guide.center.z + Math.sin(glintAngle) * guide.radius
+      });
+      ctx.globalCompositeOperation = "lighter";
+      var glint = ctx.createRadialGradient(
+        glintPoint.x, glintPoint.y, 0,
+        glintPoint.x, glintPoint.y, 8
+      );
+      glint.addColorStop(0, rgba("#ffffff", 0.5));
+      glint.addColorStop(0.3, rgba(guide.color, 0.4));
+      glint.addColorStop(1, rgba(guide.color, 0));
+      ctx.fillStyle = glint;
+      ctx.beginPath();
+      ctx.arc(glintPoint.x, glintPoint.y, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+  }
+
   function drawEdgeLabel(text, x, y, alpha) {
     ctx.save();
     ctx.font = "600 10px Inter, ui-sans-serif, system-ui, sans-serif";
@@ -604,21 +712,18 @@
     var fromNode = scene.nodeById.get(edge.from);
     var toNode = scene.nodeById.get(edge.to);
     var matches = !state.query || (nodeMatches(fromNode) && nodeMatches(toNode));
-    var connected = state.selected !== null &&
-      (edge.from === state.selected || edge.to === state.selected);
+    var focusId = state.hovered !== null ? state.hovered : state.selected;
+    var connected = focusId !== null &&
+      (edge.from === focusId || edge.to === focusId);
     var alpha = state.level === "boundary" ? 0.64 : state.level === "module" ? 0.42 : 0.23;
     if (!matches) alpha *= 0.1;
-    if (state.selected !== null && !connected) alpha *= 0.16;
+    if (focusId !== null && !connected) alpha *= 0.16;
     if (connected) alpha = Math.max(alpha, 0.92);
     if (alpha <= 0.01) return;
 
     var color = connected
       ? "#93c5fd"
-      : state.level === "boundary"
-        ? "#93a7ff"
-        : state.level === "module"
-          ? "#6fd8e8"
-          : "#91a5c9";
+      : mixColors(fromNode.color, toNode.color, 0.52);
     var steps = 22;
     var points = [];
     ctx.save();
@@ -663,8 +768,25 @@
         particleT
       );
       var particle = projectWorld(particleWorld);
+      var trailT = Math.max(0, particleT - 0.075);
+      var trailWorld = quadraticPoint(
+        edge.fromPoint,
+        edge.control,
+        edge.toPoint,
+        trailT
+      );
+      var trail = projectWorld(trailWorld);
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
+      var trailGradient = ctx.createLinearGradient(trail.x, trail.y, particle.x, particle.y);
+      trailGradient.addColorStop(0, rgba(color, 0));
+      trailGradient.addColorStop(1, rgba(color, Math.min(0.68, alpha)));
+      ctx.strokeStyle = trailGradient;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(trail.x, trail.y);
+      ctx.lineTo(particle.x, particle.y);
+      ctx.stroke();
       var particleGlow = ctx.createRadialGradient(
         particle.x, particle.y, 0, particle.x, particle.y, 8
       );
@@ -705,6 +827,18 @@
     ctx.arc(p.x, p.y, screenRadius * 3.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+
+    if (node.kind === "boundary") {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(-0.38);
+      ctx.strokeStyle = rgba("#c7d2fe", 0.38);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, screenRadius * 1.72, screenRadius * 0.46, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     var core = ctx.createRadialGradient(
       p.x - screenRadius * 0.32,
@@ -840,6 +974,7 @@
       projectedNodes = [];
       return;
     }
+    drawGuides(time);
 
     var projectedById = new Map();
     projectedNodes = scene.nodes.map(function (node) {
@@ -849,14 +984,26 @@
       projectedById.set(node.id, point);
       return point;
     });
+    var focusId = state.hovered !== null ? state.hovered : state.selected;
     var connectedIds = new Set();
-    if (state.selected !== null) {
-      connectedIds.add(state.selected);
+    if (focusId !== null) {
+      connectedIds.add(focusId);
       scene.edges.forEach(function (edge) {
-        if (edge.from === state.selected) connectedIds.add(edge.to);
-        if (edge.to === state.selected) connectedIds.add(edge.from);
+        if (edge.from === focusId) connectedIds.add(edge.to);
+        if (edge.to === focusId) connectedIds.add(edge.from);
       });
     }
+    var depthValues = projectedNodes.map(function (point) { return point.depth; });
+    var minimumDepth = Math.min.apply(Math, depthValues);
+    var maximumDepth = Math.max.apply(Math, depthValues);
+    var depthSpan = Math.max(1, maximumDepth - minimumDepth);
+    projectedNodes.forEach(function (point) {
+      var depthFactor = 0.72 + 0.28 * (1 - (point.depth - minimumDepth) / depthSpan);
+      var alpha = depthFactor;
+      if (state.query && !nodeMatches(point.node)) alpha *= 0.12;
+      if (focusId !== null && !connectedIds.has(point.node.id)) alpha *= 0.2;
+      point.alpha = alpha;
+    });
 
     var sortedEdges = scene.edges.slice().sort(function (left, right) {
       var leftDepth = ((projectedById.get(left.from) || {}).depth || 0) +
@@ -871,11 +1018,7 @@
       return right.depth - left.depth;
     });
     sortedNodes.forEach(function (point) {
-      var node = point.node;
-      var alpha = 1;
-      if (state.query && !nodeMatches(node)) alpha *= 0.12;
-      if (state.selected !== null && !connectedIds.has(node.id)) alpha *= 0.2;
-      drawNode(node, point, alpha);
+      drawNode(point.node, point, point.alpha);
     });
     labelBoxes = [];
     projectedNodes
@@ -884,11 +1027,7 @@
         return labelPriority(right.node) - labelPriority(left.node) || left.depth - right.depth;
       })
       .forEach(function (point) {
-        var node = point.node;
-        var alpha = 1;
-        if (state.query && !nodeMatches(node)) alpha *= 0.12;
-        if (state.selected !== null && !connectedIds.has(node.id)) alpha *= 0.2;
-        drawNodeLabel(node, point, alpha);
+        drawNodeLabel(point.node, point, point.alpha);
       });
   }
 
@@ -920,10 +1059,30 @@
 
   function showTooltip(node, clientX, clientY) {
     var rect = canvas.getBoundingClientRect();
-    sceneTooltip.textContent = node.label +
-      " · " + (node.declarationKind || node.kind) +
-      (node.public ? " · public" : "") +
-      (node.kind === "boundary" || node.kind === "module" ? " · click to explore" : "");
+    var extra = "";
+    if (node.kind === "boundary") {
+      var boundary = boundaryByName.get(node.boundary);
+      if (boundary) {
+        extra += " · " + boundary.modules.length + " modules · " +
+          boundary.publicTypes.length + " public types";
+      }
+      var signals = boundarySignalCount(node.boundary);
+      if (signals > 0) extra += " · " + signals + " signal(s)";
+      extra += " · click to explore";
+    } else if (node.kind === "module") {
+      extra += node.module && node.boundary
+        ? " · " + node.boundary + " boundary · click to explore"
+        : " · click to explore";
+    } else if (node.kind === "api") {
+      var api = apiById.get(node.id.replace(/^api:/, ""));
+      if (api) extra += " · " + api.endpoints.length + " endpoints";
+      extra += node.public ? " · exported" : " · not exported";
+    } else {
+      extra += node.public ? " · public" : " · internal";
+      extra += " · " + (node.inbound || 0) + " in / " + (node.outbound || 0) + " out";
+    }
+    sceneTooltip.textContent = node.label + " · " +
+      (node.declarationKind || node.kind) + extra;
     sceneTooltip.style.display = "block";
     sceneTooltip.style.left = (clientX - rect.left + 14) + "px";
     sceneTooltip.style.top = (clientY - rect.top + 14) + "px";
@@ -1007,6 +1166,10 @@
       sceneCaption.textContent = "Declaration constellation · " + state.boundary;
     } else {
       sceneCaption.textContent = "Declaration constellation · all boundaries";
+    }
+    if (state.query) {
+      var matchCount = scene.nodes.filter(nodeMatches).length;
+      sceneCaption.textContent += " · " + matchCount + "/" + scene.nodes.length + " matches";
     }
   }
 
@@ -1154,7 +1317,7 @@
     var dt = lastFrameTime ? Math.min(0.05, (time - lastFrameTime) / 1000) : 0;
     lastFrameTime = time;
     var now = performance.now();
-    if (!dragState && !prefersReducedMotion && now - lastInteraction > 1800) {
+    if (!dragState && state.autoRotate && state.hovered === null && now - lastInteraction > 1800) {
       camera.yaw += dt * 0.075;
     }
     drawScene(time);
@@ -1173,6 +1336,8 @@
     };
     lastInteraction = performance.now();
     hideTooltip();
+    state.hovered = null;
+    canvas.style.cursor = "grabbing";
     if (canvas.setPointerCapture) canvas.setPointerCapture(event.pointerId);
   }
 
@@ -1211,6 +1376,7 @@
         renderInspector();
       }
     }
+    canvas.style.cursor = "grab";
   }
 
   levelButtons.forEach(function (button) {
@@ -1220,6 +1386,7 @@
   });
   searchInput.addEventListener("input", function (event) {
     state.query = event.target.value.trim().toLowerCase();
+    updateCaption();
   });
   publicOnlyInput.addEventListener("change", function (event) {
     state.publicOnly = Boolean(event.target.checked);
@@ -1234,8 +1401,16 @@
   canvas.addEventListener("pointerdown", handlePointerDown);
   canvas.addEventListener("pointermove", handlePointerMove);
   canvas.addEventListener("pointerup", handlePointerUp);
-  canvas.addEventListener("pointercancel", function () { dragState = null; });
-  canvas.addEventListener("pointerleave", function () { hideTooltip(); });
+  canvas.addEventListener("pointercancel", function () {
+    dragState = null;
+    state.hovered = null;
+    hideTooltip();
+  });
+  canvas.addEventListener("pointerleave", function () {
+    state.hovered = null;
+    canvas.style.cursor = "grab";
+    hideTooltip();
+  });
   canvas.addEventListener("wheel", function (event) {
     event.preventDefault();
     camera.distance = clamp(camera.distance * Math.exp(event.deltaY * 0.001), 230, 1300);
@@ -1246,10 +1421,33 @@
     resetCamera();
     camera.distance = distance;
   });
+  zoomInButton.addEventListener("click", function () {
+    camera.distance = clamp(camera.distance * 0.82, 230, 1300);
+    lastInteraction = performance.now();
+  });
+  zoomOutButton.addEventListener("click", function () {
+    camera.distance = clamp(camera.distance * 1.22, 230, 1300);
+    lastInteraction = performance.now();
+  });
+  resetViewButton.addEventListener("click", function () {
+    resetCamera();
+    lastInteraction = performance.now();
+  });
+  autoRotateInput.addEventListener("change", function (event) {
+    state.autoRotate = Boolean(event.target.checked);
+    lastInteraction = performance.now();
+  });
+  window.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && state.selected !== null) {
+      state.selected = null;
+      renderInspector();
+    }
+  });
   window.addEventListener("resize", resizeCanvas);
 
   publicOnlyInput.checked = state.publicOnly;
   crossModuleOnlyInput.checked = state.crossModuleOnly;
+  autoRotateInput.checked = state.autoRotate;
   resizeCanvas();
   render();
   window.requestAnimationFrame(animate);
