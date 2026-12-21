@@ -49,6 +49,14 @@ export interface MetadataIR {
 
 export interface DomainProgramIR {
   readonly modules: DomainModuleIR[];
+  /** Explicit boundary exports. API visibility and event closures start here. */
+  readonly boundaries?: readonly DomainBoundaryIR[];
+}
+
+export interface DomainBoundaryIR {
+  readonly name: string;
+  readonly exportedEvents?: readonly SymbolId[];
+  readonly exportedApis?: readonly SymbolId[];
 }
 
 export interface DomainModuleIR {
@@ -113,7 +121,6 @@ export interface ErrorDeclarationIR extends BaseDeclarationIR {
 
 export interface EventDeclarationIR extends BaseDeclarationIR {
   readonly kind: "event";
-  readonly isPublic: boolean;
   readonly fields: FieldIR[];
 }
 
@@ -192,6 +199,8 @@ export interface TypeExpressionIR {
   readonly targetId?: SymbolId;
   readonly args: TypeExpressionIR[];
   readonly context: TypeReferenceContext;
+  /** Metadata declared on this type occurrence, including nested positions. */
+  readonly metadata?: MetadataIR;
   readonly range?: SourceRange;
 }
 
@@ -235,9 +244,15 @@ export interface EndpointRequestIR {
   readonly range?: SourceRange;
 }
 
-/** A security requirement maps scheme names (from the API) to OAuth scopes. */
-export interface SecurityRequirementIR {
-  readonly schemes: Readonly<Record<string, readonly string[]>>;
+export type AccessTokenExpectationIR =
+  | { readonly format: "jwt" }
+  | { readonly format: "opaque" };
+
+export interface SecurityFilterIR {
+  readonly schemeName: string;
+  readonly endpointIds: readonly SymbolId[];
+  readonly scopes: readonly string[];
+  readonly accessToken?: AccessTokenExpectationIR;
 }
 
 export interface ApiKeySecuritySchemeIR {
@@ -248,14 +263,18 @@ export interface ApiKeySecuritySchemeIR {
   readonly description?: string;
 }
 
-export interface OpenIdConnectSecuritySchemeIR {
+export interface OpenIdConnectSecuritySchemeIR<Scopes extends readonly string[] = readonly string[]> {
   readonly kind: "openIdConnect";
   readonly name: string;
-  readonly openIdConnectUrl: string;
+  /** Optional before deployment; the OpenAPI generator requires it. */
+  readonly openIdConnectUrl?: string;
+  readonly scopes?: Scopes;
   readonly description?: string;
 }
 
-export type SecuritySchemeIR = ApiKeySecuritySchemeIR | OpenIdConnectSecuritySchemeIR;
+export type SecuritySchemeIR =
+  | ApiKeySecuritySchemeIR
+  | OpenIdConnectSecuritySchemeIR<readonly string[]>;
 
 export interface EndpointResponseIR extends MetadataIR {
   readonly name: string;
@@ -274,7 +293,6 @@ export interface EndpointIR extends MetadataIR {
   readonly summary?: string;
   readonly operationId?: string;
   readonly tags?: readonly string[];
-  readonly security?: readonly SecurityRequirementIR[];
   readonly request: EndpointRequestIR;
   readonly responses: EndpointResponseIR[];
   readonly range?: SourceRange;
@@ -291,7 +309,7 @@ export interface ApiIR extends MetadataIR {
   readonly id: SymbolId;
   readonly name: string;
   readonly securitySchemes?: readonly SecuritySchemeIR[];
-  readonly security?: readonly SecurityRequirementIR[];
+  readonly securityFilters?: readonly SecurityFilterIR[];
   readonly endpointRefs: EndpointReferenceIR[];
   readonly range?: SourceRange;
 }

@@ -1,4 +1,4 @@
-import type { DomainModuleIR, SourceRange } from "./types.js";
+import type { DomainBoundaryIR, DomainModuleIR, SourceRange } from "./types.js";
 import {
   analyzeModuleReferences,
   bindModuleImports,
@@ -42,12 +42,19 @@ export class IncrementalProjectAnalyzer {
   private states = new Map<string, IncrementalState>();
   private lastAnalysis?: ProjectAnalysis;
   private lastRunStats?: IncrementalRunStats;
+  private lastBoundaryKey?: string;
 
   get lastRun(): IncrementalRunStats | undefined {
     return this.lastRunStats;
   }
 
-  analyze(sources: readonly IncrementalModuleSource[]): ProjectAnalysis {
+  analyze(
+    sources: readonly IncrementalModuleSource[],
+    boundaries: readonly DomainBoundaryIR[] = []
+  ): ProjectAnalysis {
+    const boundaryKey = JSON.stringify(boundaries);
+    const boundariesChanged =
+      this.lastAnalysis !== undefined && this.lastBoundaryKey !== boundaryKey;
     const byPath = new Map<string, IncrementalModuleSource>();
     for (const source of sources) {
       const path = normalizeProjectPath(source.module.path);
@@ -78,6 +85,11 @@ export class IncrementalProjectAnalyzer {
     }
     for (const path of previousStates.keys()) {
       if (!byPath.has(path)) {
+        seeds.add(path);
+      }
+    }
+    if (boundariesChanged) {
+      for (const path of byPath.keys()) {
         seeds.add(path);
       }
     }
@@ -169,10 +181,12 @@ export class IncrementalProjectAnalyzer {
     }
 
     const analysis = buildProjectAnalysis(
-      new Map<string, ModuleAnalysisState>(nextStates)
+      new Map<string, ModuleAnalysisState>(nextStates),
+      boundaries
     );
     this.states = nextStates;
     this.lastAnalysis = analysis;
+    this.lastBoundaryKey = boundaryKey;
     const recomputed = [...dirty].filter(path => byPath.has(path)).sort();
     const recomputedSet = new Set(recomputed);
     this.lastRunStats = {

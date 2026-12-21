@@ -16,7 +16,7 @@ import type {
   HeaderFieldIR,
   ModelDeclarationIR,
   MetadataIR,
-  SecurityRequirementIR,
+  SecurityFilterIR,
   SecuritySchemeIR,
   TypeDeclarationIR,
   TypeExpressionIR,
@@ -25,6 +25,8 @@ import type {
 export interface OpenApi32Options {
   /** `info.version`; the language does not yet model API versions. */
   readonly apiVersion?: string;
+  /** Deployment-time OpenID discovery URLs, keyed by security scheme name. */
+  readonly openIdConnectUrls?: Readonly<Record<string, string>>;
 }
 
 export interface OpenApi32Document {
@@ -137,7 +139,7 @@ function optionalInner(
     : undefined;
 }
 
-function schemaForType(
+function schemaForTypeBase(
   reference: TypeExpressionIR,
   analysis: ProjectAnalysis,
   schemaKeys: Map<string, string>
@@ -181,6 +183,15 @@ function schemaForType(
   );
 }
 
+function schemaForType(
+  reference: TypeExpressionIR,
+  analysis: ProjectAnalysis,
+  schemaKeys: Map<string, string>
+): Record<string, unknown> {
+  const schema = schemaForTypeBase(reference, analysis, schemaKeys);
+  return reference.metadata ? applyMetadata(schema, reference.metadata) : schema;
+}
+
 function applyMetadata(
   schema: Record<string, unknown>,
   metadata: MetadataIR
@@ -204,14 +215,9 @@ function applyMetadata(
   return result;
 }
 
-function toOpenApiSecurity(
-  requirements: readonly SecurityRequirementIR[]
-): Record<string, readonly string[]>[] {
-  return requirements.map(requirement => ({ ...requirement.schemes }));
-}
-
 function buildSecuritySchemes(
-  schemes: readonly SecuritySchemeIR[] | undefined
+  schemes: readonly SecuritySchemeIR[] | undefined,
+  options: OpenApi32Options
 ): Record<string, unknown> | undefined {
   if (!schemes || schemes.length === 0) {
     return undefined;
@@ -226,9 +232,16 @@ function buildSecuritySchemes(
         ...(scheme.description !== undefined ? { description: scheme.description } : {}),
       };
     } else {
+      const openIdConnectUrl =
+        options.openIdConnectUrls?.[scheme.name] ?? scheme.openIdConnectUrl;
+      if (!openIdConnectUrl) {
+        throw new OpenApi32GenerationError(
+          `Cannot generate OpenAPI: OpenID Connect security scheme '${scheme.name}' has no openIdConnectUrl; provide it on the scheme or via openIdConnectUrls`
+        );
+      }
       result[scheme.name] = {
         type: "openIdConnect",
-        openIdConnectUrl: scheme.openIdConnectUrl,
+        openIdConnectUrl,
         ...(scheme.description !== undefined ? { description: scheme.description } : {}),
       };
     }
@@ -236,26 +249,35 @@ function buildSecuritySchemes(
   return result;
 }
 
-function validateSecurityRequirementReferences(
+function applySecurityFilters(
+  operation: Record<string, unknown>,
   api: ApiIR,
-  endpoints: readonly EndpointInfo[]
+  endpointId: string
 ): void {
+  const matching = (api.securityFilters ?? []).filter(filter =>
+    filter.endpointIds.includes(endpointId)
+  );
+  if (matching.length === 0) {
+    return;
+  }
   const declared = new Set((api.securitySchemes ?? []).map(scheme => scheme.name));
-  const check = (requirements: readonly SecurityRequirementIR[], owner: string): void => {
-    for (const requirement of requirements) {
-      for (const name of Object.keys(requirement.schemes)) {
-        if (!declared.has(name)) {
-          throw new OpenApi32GenerationError(
-            `Cannot generate OpenAPI: ${owner} references undeclared security scheme '${name}'`
-          );
-        }
+  const requirement: Record<string, string[]> = {};
+  for (const filter of matching as readonly SecurityFilterIR[]) {
+    if (!declared.has(filter.schemeName)) {
+      throw new OpenApi32GenerationError(
+        `Cannot generate OpenAPI: security filter references undeclared scheme '${filter.schemeName}'`
+      );
+    }
+    const scopes = (requirement[filter.schemeName] ??= []);
+    for (const scope of filter.scopes) {
+      if (!scopes.includes(scope)) {
+        scopes.push(scope);
       }
     }
-  };
-  check(api.security ?? [], `api '${api.name}'`);
-  for (const endpoint of endpoints) {
-    check(endpoint.declaration.security ?? [], `endpoint '${endpoint.name}'`);
   }
+  // Multiple filters are AND requirements: merge them into one Security
+  // Requirement Object. The outer array remains available for alternatives.
+  operation.security = [requirement];
 }
 
 function objectSchema(
@@ -518,9 +540,6 @@ function buildOperation(
   if (endpoint.tags !== undefined) {
     operation.tags = [...endpoint.tags];
   }
-  if (endpoint.security !== undefined) {
-    operation.security = toOpenApiSecurity(endpoint.security);
-  }
   if (parameters.length > 0) {
     operation.parameters = parameters;
   }
@@ -559,7 +578,6 @@ function generateDocumentForApi(
     }
     endpoints.push(endpoint);
   }
-  validateSecurityRequirementReferences(api, endpoints);
   const symbols = collectReachableSymbols(analysis, endpoints);
   const schemaKeys = buildSchemaKeys(symbols);
   const schemas: Record<string, unknown> = {};
@@ -586,21 +604,20 @@ function generateDocumentForApi(
         `Cannot generate OpenAPI: duplicate operation ${declaration.method} ${declaration.path}`
       );
     }
-    pathItem[method] = buildOperation(declaration, baseOperationId, analysis, schemaKeys);
+    const operation = buildOperation(declaration, baseOperationId, analysis, schemaKeys);
+    applySecurityFilters(operation, api, endpoint.id);
+    pathItem[method] = operation;
   }
   const info: OpenApi32Document["info"] = {
     title: api.name,
     version: options.apiVersion ?? "0.1.0",
     ...(api.description ? { description: api.description } : {}),
   };
-  const securitySchemes = buildSecuritySchemes(api.securitySchemes);
+  const securitySchemes = buildSecuritySchemes(api.securitySchemes, options);
   return {
     openapi: "3.2.0",
     info,
     paths,
-    ...(api.security !== undefined
-      ? { security: toOpenApiSecurity(api.security) }
-      : {}),
     components: {
       schemas,
       ...(securitySchemes ? { securitySchemes } : {}),
@@ -620,9 +637,14 @@ export function generateOpenApi32(
   options: OpenApi32Options = {}
 ): GeneratedOpenApi32File[] {
   const apis: { api: ApiIR; module: ModuleInfo }[] = [];
+  const exportedApiIds = new Set(
+    analysis.boundaries.flatMap(boundary => boundary.exportedApis ?? [])
+  );
   for (const moduleInfo of analysis.modules.values()) {
     for (const api of moduleInfo.ir.apis ?? []) {
-      apis.push({ api, module: moduleInfo });
+      if (exportedApiIds.has(api.id)) {
+        apis.push({ api, module: moduleInfo });
+      }
     }
   }
   const names = new Set<string>();

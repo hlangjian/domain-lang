@@ -3,6 +3,7 @@ import { isTypeDeclarationIR, modulePathFromSymbolId } from "./types.js";
 import type {
   ApiIR,
   DeclarationIR,
+  DomainBoundaryIR,
   DomainModuleIR,
   DomainProgramIR,
   EndpointIR,
@@ -73,6 +74,7 @@ export type TypeResolution =
 export interface ProjectAnalysis {
   readonly modules: Map<string, ModuleInfo>;
   readonly symbols: SymbolInfo[];
+  readonly boundaries: readonly DomainBoundaryIR[];
   readonly publicByBoundary: Map<string, Set<SymbolInfo>>;
   readonly resolvedTypes: Map<TypeExpressionIR, TypeResolution>;
   readonly diagnostics: SpikeDiagnostic[];
@@ -1175,43 +1177,50 @@ export function validateModule(
 export function computePublicByBoundary(
   modules: Iterable<ModuleInfo>,
   resolvedTypes?: ReadonlyMap<TypeExpressionIR, TypeResolution>,
-  endpointsById?: ReadonlyMap<SymbolId, EndpointInfo>
+  endpointsById?: ReadonlyMap<SymbolId, EndpointInfo>,
+  boundaries: readonly DomainBoundaryIR[] = []
 ): Map<string, Set<SymbolInfo>> {
   const moduleList = [...modules];
   const symbols = moduleList.flatMap(module => [...module.symbols.values()]);
+  const symbolsById = new Map(symbols.map(symbol => [symbol.declaration.id, symbol]));
+  const apisById = new Map<string, { api: ApiIR; module: ModuleInfo }>();
+  for (const module of moduleList) {
+    for (const api of module.ir.apis ?? []) {
+      apisById.set(api.id, { api, module });
+    }
+  }
+  const boundariesByName = new Map(boundaries.map(boundary => [boundary.name, boundary]));
   const publicByBoundary = new Map<string, Set<SymbolInfo>>();
   for (const boundary of new Set(moduleList.map(module => module.boundary))) {
     const visible = new Set<SymbolInfo>();
     const stack: SymbolInfo[] = [];
-    for (const symbol of symbols) {
-      if (
-        symbol.module.boundary === boundary &&
-        symbol.declaration.kind === "event" &&
-        symbol.declaration.isPublic
-      ) {
-        stack.push(symbol);
+    const exported = boundariesByName.get(boundary);
+    if (exported) {
+      for (const eventId of exported.exportedEvents ?? []) {
+        const symbol = symbolsById.get(eventId);
+        if (symbol && symbol.module.boundary === boundary) {
+          stack.push(symbol);
+        }
       }
-    }
-    // APIs are public entry points too: everything reachable from an API's
-    // request/response signatures is part of that boundary's public surface.
-    if (resolvedTypes && endpointsById) {
-      const addApiTypeReference = (reference: TypeExpressionIR): void => {
-        const resolution = resolvedTypes.get(reference);
-        if (resolution?.kind === "symbol") {
-          stack.push(resolution.symbol);
-        }
-        for (const argument of reference.args) {
-          addApiTypeReference(argument);
-        }
-      };
-      for (const module of moduleList) {
-        if (module.boundary !== boundary) {
-          continue;
-        }
-        for (const api of module.ir.apis ?? []) {
-          for (const reference of api.endpointRefs) {
+      // APIs explicitly exported by the boundary are public entry points too.
+      if (resolvedTypes && endpointsById) {
+        const addApiTypeReference = (reference: TypeExpressionIR): void => {
+          const resolution = resolvedTypes.get(reference);
+          if (resolution?.kind === "symbol") {
+            stack.push(resolution.symbol);
+          }
+          for (const argument of reference.args) {
+            addApiTypeReference(argument);
+          }
+        };
+        for (const apiId of exported.exportedApis ?? []) {
+          const entry = apisById.get(apiId);
+          if (!entry || entry.module.boundary !== boundary) {
+            continue;
+          }
+          for (const reference of entry.api.endpointRefs) {
             const endpoint = resolveEndpointReference(
-              module,
+              entry.module,
               reference.name,
               reference.targetId,
               endpointsById
@@ -1263,30 +1272,9 @@ export function computeVisibilityDiagnostics(
         diagnostics.push({
           code: "DSL4002",
           severity: "error",
-          message: `type '${logicalModulePath(target.module.path)}#${target.name}' is not accessible from boundary '${module.boundary}': it is not reachable from any public event or API of boundary '${target.module.boundary}'`,
+          message: `type '${logicalModulePath(target.module.path)}#${target.name}' is not accessible from boundary '${module.boundary}': it is not reachable from any exported event or API of boundary '${target.module.boundary}'`,
           module: logicalModulePath(module.path),
           range: binding.range,
-        });
-      }
-    }
-  }
-
-  const reportedNonPublicEvents = new Set<SymbolInfo>();
-  for (const [boundary, visible] of publicByBoundary) {
-    for (const symbol of visible) {
-      if (
-        symbol.module.boundary === boundary &&
-        symbol.declaration.kind === "event" &&
-        !symbol.declaration.isPublic &&
-        !reportedNonPublicEvents.has(symbol)
-      ) {
-        reportedNonPublicEvents.add(symbol);
-        diagnostics.push({
-          code: "DSL4003",
-          severity: "error",
-          message: `non-public event '${symbol.name}' is reachable from the public event closure of boundary '${boundary}'; declare it as 'public event' or keep it internal`,
-          module: logicalModulePath(symbol.module.path),
-          range: symbol.declaration.range,
         });
       }
     }
@@ -1307,7 +1295,7 @@ export function computeVisibilityDiagnostics(
           diagnostics.push({
             code: "DSL4002",
             severity: "error",
-          message: `type '${logicalModulePath(target.module.path)}#${target.name}' is not accessible from boundary '${module.boundary}': it is not reachable from any public event or API of boundary '${target.module.boundary}'`,
+            message: `type '${logicalModulePath(target.module.path)}#${target.name}' is not accessible from boundary '${module.boundary}': it is not reachable from any exported event or API of boundary '${target.module.boundary}'`,
             module: logicalModulePath(module.path),
             range: ref.range,
           });
@@ -1319,7 +1307,8 @@ export function computeVisibilityDiagnostics(
 }
 
 export function buildProjectAnalysis(
-  states: ReadonlyMap<string, ModuleAnalysisState>
+  states: ReadonlyMap<string, ModuleAnalysisState>,
+  boundaries: readonly DomainBoundaryIR[] = []
 ): ProjectAnalysis {
   const sorted = [...states.entries()].sort(([a], [b]) => a.localeCompare(b));
   const modules = new Map(sorted.map(([path, state]) => [path, state.info]));
@@ -1339,7 +1328,8 @@ export function buildProjectAnalysis(
   const publicByBoundary = computePublicByBoundary(
     modules.values(),
     resolvedTypes,
-    endpointsById
+    endpointsById,
+    boundaries
   );
   const rawDiagnostics = sorted.flatMap(([, state]) => state.diagnostics);
   rawDiagnostics.push(
@@ -1354,7 +1344,7 @@ export function buildProjectAnalysis(
       a.code.localeCompare(b.code)
     );
   });
-  return { modules, symbols, publicByBoundary, resolvedTypes, diagnostics };
+  return { modules, symbols, boundaries, publicByBoundary, resolvedTypes, diagnostics };
 }
 
 /** Analyze a neutral IR program with the full (non-incremental) pipeline. */
@@ -1384,7 +1374,7 @@ export function analyzeProgram(program: DomainProgramIR): ProjectAnalysis {
     analyzeModuleReferences(state, symbolsById);
     validateModule(state, endpointsById);
   }
-  return buildProjectAnalysis(states);
+  return buildProjectAnalysis(states, program.boundaries ?? []);
 }
 
 export function publicNamesByBoundary(analysis: ProjectAnalysis): Record<string, string[]> {

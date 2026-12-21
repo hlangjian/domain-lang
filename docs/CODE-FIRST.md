@@ -1,8 +1,8 @@
 # TypeScript code-first frontend
 
-`domain-lang` is the only public package. It contains the schema
-builders, Domain IR, analyzer, incremental analyzer, TypeScript generator,
-OpenAPI 3.2 generator and the CLI.
+`domain-lang` is the single public package. It contains the schema builders,
+Domain IR, analyzer, incremental analyzer, TypeScript generator, OpenAPI 3.2
+generator and CLI.
 
 ```ts
 import {
@@ -18,19 +18,15 @@ import {
 } from "domain-lang";
 ```
 
-Because everything is exported from this one package, installing it once is
-enough for TypeScript and VS Code to resolve all imports and completions.
-There are no `domain-lang-core` or `domain-lang-schema` packages to install
-separately.
+Everything is exported from this package, so one install gives TypeScript and
+VS Code the full builder/analyzer/generator API.
 
 ## Model example
 
 ```ts
-import {
-  defineModule, defineProgram, model, optional, scalar, typeAlias, type Infer,
-} from "domain-lang";
+import { alias, defineModule, defineProgram, model, optional, scalar, type Infer } from "domain-lang";
 
-const OrderId = typeAlias("OrderId", scalar("uuid"));
+const OrderId = alias("OrderId", scalar("uuid"));
 const Order = model("Order", {
   id: OrderId,
   note: optional(scalar("string")),
@@ -45,39 +41,101 @@ type Order = Infer<typeof Order>;
 
 ## Builders
 
-- `scalar("string" | "uuid" | "decimal" | "int" | ...)`
-- `typeAlias(name, target)`
-- `model(name, fields, options?)`
-- `error(name, fields, options?)`
-- `event(name, fields, { public: true | false })`
-- `enumeration(name, members)`
+- `scalar(name, metadata?)` — scalar constraints are checked against the scalar kind
+- `alias(name, target, metadata?)`
+- `model(name, fields, options?)`, `error(...)`, `event(...)`, `enumeration(...)`
 - `union(name, { Variant: variant(payload?) })`
-- `list(item)`, `map(key, value)`, `optional(item)`, `lazy(() => schema)`
+- `list(item, metadata?)`, `map(key, value, metadata?)`, `optional(item, metadata?)`, `lazy(get, metadata?)`
 - `service(name, { operationName: operation({ params, result, errors? }) })`
-- `endpoint(path, { name, method, request?, responses, description? })`
-- `api({ name, endpoints, description? })`
+- `endpoint(path, { name, method, request?, responses, ...metadata })`
+- `api({ name, endpoints, securityFilters, ...metadata })`
+- `apiKeySecurity(...)`, `openIdConnectSecurity(...)`, `securityFilter(scheme, options)`
+- `defineBoundary({ name, exportedEvents?, exportedApis? })`
 - `defineModule({ boundary, name, declarations, endpoints?, apis? })`
-- `defineProgram(modules)` returns `DomainProgramIR`
+- `defineProgram(modules, boundaries?)` returns `DomainProgramIR`
 
-Every schema builder has a TypeScript output type usable with
-`Infer<typeof Schema>`. `optional` becomes an optional property for model fields,
-or an optional query/header parameter inside `endpoint.request`.
+`endpoint` takes the path as the first argument so a string-literal path can be
+parsed by TypeScript:
+
+```ts
+endpoint("/tickets/{ticketId}", {
+  name: "getTicket",
+  method: "GET",
+  request: {
+    path: {
+      ticketId: scalar("uuid"), // must be exactly the inferred key(s)
+    },
+  },
+  responses: { Ok: { statusCode: 204 } },
+});
+```
+
+The type-level `PathParameterNames<Path>` extracts `ticketId`; missing, misspelled
+and extra `request.path` keys are compile errors. A path without placeholders
+does not need `request`. Runtime diagnostics still check paths and placeholders
+because a path may come from a non-literal string or hand-built IR.
+
+## Metadata and constraints
+
+Metadata belongs to the schema occurrence itself; there is no generic
+`withMetadata` wrapper. Place it directly in the constructor:
+
+```ts
+const Order = model(
+  "Order",
+  {
+    id: scalar("uuid", {
+      description: "Order identifier.",
+      deprecated: true,
+      examples: ["00000000-0000-0000-0000-000000000000"],
+      constraints: { pattern: "^[0-9a-f-]+$" },
+      annotations: { ui: { hidden: true } },
+    }),
+    note: optional(
+      scalar("string", {
+        description: "Optional note.",
+        constraints: { maxLength: 200 },
+      }),
+      { deprecated: true }
+    ),
+  },
+  {
+    description: "An order.",
+    annotations: { owner: "sales" },
+  }
+);
+```
+
+`scalar` narrows constraints by scalar kind:
+
+- string-like scalars: `minLength`, `maxLength`, `pattern`
+- int/long/decimal: `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`
+- list: `minItems`, `maxItems`, `uniqueItems`
+- map: `minProperties`, `maxProperties`
+
+`list` and `map` item/value schemas carry their own metadata. Nested metadata is
+kept on `TypeExpressionIR.metadata`, and the OpenAPI generator applies it at the
+nested schema position. The generic metadata fields are `description`,
+`deprecated`, `examples`, `default`, `constraints` and `annotations`; declaration
+builders accept the same fields in their options. `annotations` is the escape
+hatch for user-generator data.
 
 ## Endpoint and API example
 
 ```ts
 import {
-  analyzeProgram, api, defineModule, defineProgram, endpoint, optional, scalar,
-  generateOpenApi32,
+  api, defineBoundary, defineModule, defineProgram, endpoint, generateOpenApi32,
 } from "domain-lang";
 
 const getOrder = endpoint("/orders/{orderId}", {
   name: "getOrder",
   description: "Get one order.",
+  summary: "Get one order",
+  operationId: "orders.get",
+  tags: ["orders"],
   method: "GET",
   request: {
     path: { orderId: scalar("uuid") },
-    headers: { "Accept-Language": optional(scalar("string")) },
   },
   responses: {
     Ok: {
@@ -89,15 +147,23 @@ const getOrder = endpoint("/orders/{orderId}", {
 });
 
 const OrderApi = api({ name: "OrderApi", endpoints: [getOrder] });
-const program = defineProgram([
-  defineModule({
-    boundary: "shop",
-    name: "order_api",
-    declarations: [],
-    endpoints: [getOrder],
-    apis: [OrderApi],
-  }),
-]);
+const ShopBoundary = defineBoundary({
+  name: "shop",
+  exportedApis: [OrderApi],
+});
+
+const program = defineProgram(
+  [
+    defineModule({
+      boundary: "shop",
+      name: "order_api",
+      declarations: [],
+      endpoints: [getOrder],
+      apis: [OrderApi],
+    }),
+  ],
+  [ShopBoundary]
+);
 
 const analysis = analyzeProgram(program);
 const [openapi] = generateOpenApi32(analysis, { apiVersion: "0.1.0" });
@@ -105,119 +171,92 @@ const [openapi] = generateOpenApi32(analysis, { apiVersion: "0.1.0" });
 
 Builder rules:
 
-- `request.path` is a record of schema references matching `{name}` placeholders in `path`;
-  the path-first signature infers the required keys from a string-literal path
-- `optional(schema)` marks a query parameter or request header optional; a plain schema is required
-- `request.contentType` and `request.body` must be given together
-- response keys (for example `Ok`) are response branch names
-- endpoints can be declared in one module and referenced by an `api` in another;
-  endpoint references use direct `targetId`, just like domain type references
-- paths, response status/content-type checks and other semantic diagnostics
-  come from `analyzeProgram`
-- `generateTypeScript(analysis)` and `generateOpenApi32(analysis, options)` are pure functions
-  and return files; they do not write to disk
+- `request.path` schemas match the `{name}` placeholders in the path
+- `optional(schema)` marks an optional query/header parameter; otherwise required
+- `request.contentType` and `request.body` belong together
+- response keys (e.g. `Ok`) are branch names
+- endpoints can live in other modules; API endpoint refs use direct `targetId`
+- whole-program diagnostics come from `analyzeProgram`
+- generators are pure functions returning files; they do not write to disk
 
-## Contract metadata and constraints
+## Boundaries and public surface
 
-Field and parameter metadata is attached with `withMetadata`. It preserves
-`Infer` and is typed against the wrapped schema:
+Boundary exports are explicit:
 
 ```ts
-import { model, optional, scalar, withMetadata } from "domain-lang";
-
-const Order = model(
-  "Order",
-  {
-    id: withMetadata(scalar("uuid"), {
-      description: "Order identifier.",
-      examples: ["00000000-0000-0000-0000-000000000000"],
-      deprecated: true,
-      constraints: { pattern: "^[0-9a-f-]+$" },
-    }),
-    note: withMetadata(optional(scalar("string")), {
-      description: "Optional note.",
-      constraints: { maxLength: 200 },
-    }),
-  },
-  {
-    description: "An order.",
-    annotations: { owner: "sales" },
-  }
-);
+const SalesBoundary = defineBoundary({
+  name: "sales",
+  exportedEvents: [OrderPlaced],
+  exportedApis: [SalesCustomerApi, SalesAdminApi],
+});
 ```
 
-`withMetadata` accepts `description`, `deprecated`, `examples`, `default`,
-`constraints` and generator-specific `annotations`. Supported constraints use
-JSON Schema keyword names: `minLength`, `maxLength`, `pattern`, `minimum`,
-`maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`, `minItems`,
-`maxItems`, `uniqueItems`, `minProperties` and `maxProperties`.
+- `event(...)` no longer carries a `public` flag
+- a boundary may export multiple APIs; each produces its own OpenAPI document
+- a boundary may export both integration events and APIs
+- public types are the union of types reachable from exported event and API signatures
+- exports must belong to the same boundary; modules should follow the same boundary name
+- an API not listed in `exportedApis` is not emitted by the built-in OpenAPI generator
 
-Declaration builders accept the same metadata fields in their options.
-`EndpointOptions` additionally accepts `summary`, `operationId`, `tags` and
-`security`. `ApiOptions` accepts `securitySchemes` and `security`:
+## Security filters
+
+Security is declared with API-scoped filters that reference the real scheme
+object (no string lookup):
 
 ```ts
 import {
-  api,
-  apiKeySecurity,
-  endpoint,
-  openIdConnectSecurity,
-  scalar,
-  securityRequirement,
+  api, apiKeySecurity, openIdConnectSecurity, securityFilter,
 } from "domain-lang";
 
-const getOrder = endpoint("/orders/{id}", {
-  name: "getOrder",
-  summary: "Get one order",
-  operationId: "orders.get",
-  tags: ["orders"],
-  deprecated: true,
-  security: [securityRequirement({ ApiKeyAuth: [] })],
-  method: "GET",
-  request: { path: { id: scalar("uuid") } },
-  responses: {
-    Ok: { statusCode: 200, contentType: "application/json", body: Order },
-  },
+const ApiKeyAuth = apiKeySecurity({
+  name: "ApiKeyAuth",
+  in: "header",
+  parameterName: "X-API-Key",
+});
+const OidcAuth = openIdConnectSecurity({
+  name: "Oidc",
+  // The discovery URL can be supplied at deployment/generation time.
+  scopes: ["tickets.read", "tickets.write"] as const,
 });
 
-const OrderApi = api({
-  name: "OrderApi",
-  endpoints: [getOrder],
-  securitySchemes: [
-    apiKeySecurity({
-      name: "ApiKeyAuth",
-      in: "header",
-      parameterName: "X-API-Key",
-    }),
-    openIdConnectSecurity({
-      name: "Oidc",
-      openIdConnectUrl: "https://example.com/.well-known/openid-configuration",
+const TicketApi = api({
+  name: "TicketApi",
+  endpoints: [getTicket, listTickets],
+  securityFilters: [
+    securityFilter(ApiKeyAuth, { endpoints: [getTicket, listTickets] }),
+    securityFilter(OidcAuth, {
+      endpoints: [getTicket],
+      scopes: ["tickets.read"],
+      accessToken: { format: "jwt" },
     }),
   ],
-  security: [securityRequirement({ ApiKeyAuth: [] })],
 });
 ```
 
-`generateOpenApi32` emits field metadata as JSON Schema keywords and emits
-security schemes/requirements, operation IDs, summaries, tags and deprecation.
-Other generators can read the same fields from the IR directly; `annotations`
-is an escape hatch for domain-specific generator metadata.
+Filter semantics:
+
+- filters belong to an API; endpoints outside that API are rejected at construction
+- multiple matching filters are ANDed into one OpenAPI Security Requirement Object
+- an endpoint with no matching filter is public (no `security` field)
+- OIDC scopes come from a local `as const` allow-list; filter scopes are type-checked against it
+- scopes are optional; `Oidc: []` is valid and means authentication without extra scopes
+- API key filters cannot declare scopes or access-token format
+- `accessToken` is optional and may be `{ format: "jwt" }` or `{ format: "opaque" }`; it stays in IR because OpenAPI has no standard field for it
+- `openIdConnectUrl` is optional before deployment; `generateOpenApi32` requires it unless `openIdConnectUrls` maps scheme names to deployment-time URLs
+
+OIDC scopes and token formats are ultimately determined by the identity
+provider. The local declarations are contract/documentation checks; the
+generator does not verify the provider configuration.
 
 ## Diagnostics
 
-Builder construction checks locally decidable invariants immediately (duplicate
-module-owned declarations, duplicate module paths, invalid metadata and
-security references). TypeScript checks the shape of builder calls at
-authoring time.
+Builder construction checks locally decidable invariants immediately
+(duplicates, invalid metadata, invalid security filters, invalid boundary
+exports). TypeScript checks builder call shapes at authoring time.
 
 Whole-program checks stay in `analyzeProgram`. Diagnostics carry a logical
 `module` path such as `shop/models`, never a claim that `.domain` is a
 filesystem file. Module addresses inside symbol IDs remain internal.
-
-API declarations are public entry points: a boundary's public surface includes
-types reachable from `public event` declarations **and** from API
-request/response signatures. Ordinary domain types are not given a separate
-`public` flag.
 
 ## CLI
 
@@ -233,18 +272,18 @@ node packages/domain-lang/dist/cli.js openapi `
   --out generated-openapi --api-version 0.1.0
 ```
 
-The installed package exposes the same commands through its
-`domain-lang` bin. All commands support `--json`. Schema modules
-default-export a `DomainProgramIR` from `defineProgram`.
+The installed package exposes the same commands through its `domain-lang` bin.
+All commands support `--json`. Schema modules default-export a `DomainProgramIR`
+from `defineProgram`.
 
 Repository examples:
 
 - `packages/domain-lang/examples/order-flow.ts`
 - `packages/domain-lang/examples/order-api.ts`
 - `packages/domain-lang/examples/openapi/OrderApi.openapi.json` (generated by `pnpm generate:api-openapi`)
-- `packages/domain-lang/examples/dx/01-inventory.ts` — field metadata, constraints, `Infer`
-- `packages/domain-lang/examples/dx/02-ticket-api.ts` — API/operation metadata and security
-- `packages/domain-lang/examples/dx/03-boundaries.ts` — public events and API-exposed types across boundaries
+- `packages/domain-lang/examples/dx/01-inventory.ts` — constructor metadata, constraints, `Infer`
+- `packages/domain-lang/examples/dx/02-ticket-api.ts` — boundary exports, security filters, scopes, JWT access token
+- `packages/domain-lang/examples/dx/03-boundaries.ts` — exported events and API-exposed types across boundaries
 
 ## Programmatic API
 
@@ -258,25 +297,26 @@ import {
   loadSchemaProgram,
 } from "domain-lang";
 
-const analysis = analyzeProgram(defineProgram(modules));
+const analysis = analyzeProgram(defineProgram(modules, boundaries));
 const files = generateTypeScript(analysis);
-const [openapi] = generateOpenApi32(analysis, { apiVersion: "0.1.0" });
+const [openapi] = generateOpenApi32(analysis, {
+  apiVersion: "0.1.0",
+  openIdConnectUrls: { Oidc: process.env.OIDC_DISCOVERY_URL! },
+});
 
 // Or load a schema module from disk:
 const loaded = await loadSchemaProgram("./my-schema.ts");
 ```
 
-`generateTypeScript(analysis)` returns `GeneratedFile[]` with `{ path, content }`.
-`generateOpenApi32(analysis, options)` returns documents plus `content`.
-`IncrementalProjectAnalyzer` is also exported from the same package and tracks
-direct `targetId` dependencies for domain types and endpoint references.
+`IncrementalProjectAnalyzer.analyze(sources, boundaries)` accepts boundary IR
+as the second argument when boundary exports are used.
 
 ## Not in scope yet
 
 - Runtime `parse()` / `validate()` and a built-in Zod generator. Preserve the
   constraints in IR and let the consumer's generator emit validators.
 - Full compile-time boundary visibility; the analyzer reports it once the full
-  program is built
+  program is built.
 
 See [OPENAPI-3.2-EXPERIMENT.md](OPENAPI-3.2-EXPERIMENT.md) for generator details
 and current model gaps.

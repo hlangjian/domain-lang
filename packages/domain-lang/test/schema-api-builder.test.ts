@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { validate } from "@scalar/openapi-parser";
 import {
   api as defineApi,
+  defineBoundary,
   defineModule,
   defineProgram,
   endpoint,
@@ -13,14 +14,14 @@ import {
   model,
   optional,
   scalar,
-  typeAlias,
+  alias,
   analyzeProgram,
   generateOpenApi32,
   IncrementalProjectAnalyzer,
 } from "../src/index.js";
 
 function orderApiBuilders() {
-  const OrderId = typeAlias("OrderId", scalar("uuid"));
+  const OrderId = alias("OrderId", scalar("uuid"));
   const OrderStatus = enumeration("OrderStatus", ["Draft", "Placed"]);
   const Order = model("Order", {
     id: OrderId,
@@ -92,7 +93,11 @@ describe("TypeScript schema builder endpoint/API support", () => {
       declarations: [],
       apis: [built.api],
     });
-    const program = defineProgram([built.models, built.endpoints, apiModule]);
+    const ShopBoundary = defineBoundary({ name: "shop", exportedApis: [built.api] });
+    const program = defineProgram(
+      [built.models, built.endpoints, apiModule],
+      [ShopBoundary]
+    );
     const analysis = analyzeProgram(program);
     expect(analysis.diagnostics).toEqual([]);
 
@@ -116,7 +121,7 @@ describe("TypeScript schema builder endpoint/API support", () => {
   });
 
   it("marks optional query/header builders with optional(...)", () => {
-    const Tag = typeAlias("Tag", scalar("string"));
+    const Tag = alias("Tag", scalar("string"));
     const ping = endpoint("/ping", {
       name: "ping",
       method: "GET",
@@ -126,15 +131,17 @@ describe("TypeScript schema builder endpoint/API support", () => {
       },
       responses: { Ok: { statusCode: 204, headers: { "X-Tag": Tag } } },
     });
+    const PingApi = defineApi({ name: "PingApi", endpoints: [ping] });
+    const DemoBoundary = defineBoundary({ name: "demo", exportedApis: [PingApi] });
     const program = defineProgram([
       defineModule({
         boundary: "demo",
         name: "ping",
         declarations: [Tag],
         endpoints: [ping],
-        apis: [defineApi({ name: "PingApi", endpoints: [ping] })],
+        apis: [PingApi],
       }),
-    ]);
+    ], [DemoBoundary]);
     const analysis = analyzeProgram(program);
     expect(analysis.diagnostics).toEqual([]);
     const request = analysis.modules.get("demo/ping.domain")!.ir.endpoints![0].request;
@@ -158,9 +165,16 @@ describe("TypeScript schema builder endpoint/API support", () => {
       declarations: [],
       apis: [built.api],
     });
-    const program = defineProgram([built.models, built.endpoints, apiModule]);
+    const ShopBoundary = defineBoundary({ name: "shop", exportedApis: [built.api] });
+    const program = defineProgram(
+      [built.models, built.endpoints, apiModule],
+      [ShopBoundary]
+    );
     const analyzer = new IncrementalProjectAnalyzer();
-    const first = analyzer.analyze(program.modules.map(module => ({ module })));
+    const first = analyzer.analyze(
+      program.modules.map(module => ({ module })),
+      program.boundaries
+    );
     expect(first.diagnostics).toEqual([]);
 
     // Rebuild only the endpoint module with a new description; keep the old
@@ -180,11 +194,14 @@ describe("TypeScript schema builder endpoint/API support", () => {
     const changedModuleByPath = new Map(
       changedProgram.modules.map(module => [module.path, module])
     );
-    const after = analyzer.analyze([
-      { module: originalByPath.get("shop/models.domain")! },
-      { module: changedModuleByPath.get("shop/order_endpoints.domain")! },
-      { module: originalByPath.get("shop/order_api.domain")! },
-    ]);
+    const after = analyzer.analyze(
+      [
+        { module: originalByPath.get("shop/models.domain")! },
+        { module: changedModuleByPath.get("shop/order_endpoints.domain")! },
+        { module: originalByPath.get("shop/order_api.domain")! },
+      ],
+      program.boundaries
+    );
     expect(after.diagnostics).toEqual([]);
     expect(analyzer.lastRun?.recomputed).toEqual(
       expect.arrayContaining(["shop/order_api.domain", "shop/order_endpoints.domain"])

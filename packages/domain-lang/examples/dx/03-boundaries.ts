@@ -1,15 +1,16 @@
 import {
   api,
+  defineBoundary,
   defineModule,
   defineProgram,
   endpoint,
   event,
   model,
   scalar,
-  typeAlias,
+  alias,
 } from "domain-lang";
 
-const OrderId = typeAlias("OrderId", scalar("uuid"));
+const OrderId = alias("OrderId", scalar("uuid"));
 const Order = model("Order", {
   id: OrderId,
   totalCents: scalar("int"),
@@ -18,7 +19,6 @@ const OrderPlaced = event(
   "OrderPlaced",
   { orderId: OrderId, totalCents: scalar("int") },
   {
-    public: true,
     description: "Integration event published by the sales boundary.",
   }
 );
@@ -37,13 +37,19 @@ const getOrder = endpoint("/orders/{orderId}", {
 });
 const SalesApi = api({ name: "SalesApi", endpoints: [getOrder] });
 
-// Billing references sales.Order directly. This is valid because Order is
-// reachable from SalesApi's response signature: an API is a public entry point.
-// Order does not need to be a public event or carry a `public` flag.
+// Billing references sales.Order directly. This is valid because SalesBoundary
+// exports SalesApi and Order is reachable from its response signature.
 const Invoice = model("Invoice", {
   order: Order,
   issuedAt: scalar("instant"),
 });
+
+const SalesBoundary = defineBoundary({
+  name: "sales",
+  exportedEvents: [OrderPlaced],
+  exportedApis: [SalesApi],
+});
+const BillingBoundary = defineBoundary({ name: "billing" });
 
 export default defineProgram([
   defineModule({
@@ -59,4 +65,4 @@ export default defineProgram([
     description: "Billing consumes the sales API contract.",
     declarations: [Invoice],
   }),
-]);
+], [SalesBoundary, BillingBoundary]);

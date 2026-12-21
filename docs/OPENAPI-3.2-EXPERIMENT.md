@@ -1,8 +1,8 @@
 # OpenAPI 3.2 generation
 
 `generateOpenApi32(analysis, { apiVersion? })` in
-`packages/domain-lang/src/core/api/openapi32.ts` turns the TS builder's `api` declarations
-into OpenAPI 3.2 documents. The CLI exposes it as:
+`packages/domain-lang/src/core/api/openapi32.ts` turns API declarations exported by
+`defineBoundary(...).exportedApis` into OpenAPI 3.2 documents. The CLI exposes it as:
 
 ```powershell
 node packages/domain-lang/dist/cli.js openapi `
@@ -24,7 +24,7 @@ Specification: [OpenAPI Specification v3.2.0](https://spec.openapis.org/oas/v3.2
 | `endpoint(path, { method })` | Path Item operations, including `QUERY` and `TRACE` |
 | endpoint `summary` / `description` / `tags` / `deprecated` | Operation Object fields |
 | endpoint `operationId` | Operation Object `operationId` (otherwise derived from endpoint name) |
-| endpoint / api `security`, `api.securitySchemes` | Operation/top-level `security` and `components.securitySchemes` |
+| API-scoped `securityFilter`s | Operation `security` requirements and `components.securitySchemes` |
 | `request.path` | path parameters, always `required: true` |
 | `request.query` | query parameters; optional comes from `optional(...)` |
 | `request.headers` | header parameters |
@@ -44,18 +44,33 @@ Specification: [OpenAPI Specification v3.2.0](https://spec.openapis.org/oas/v3.2
 | `bool` | boolean |
 | `bytes` | string + format `byte` |
 | `decimal` | string + format `decimal` |
-| field `withMetadata` description / examples / default / deprecated / constraints | JSON Schema keywords on the property schema |
+| constructor metadata `description` / `examples` / `default` / `deprecated` / `constraints` | JSON Schema keywords on the schema occurrence (including nested list/map/optional types) |
 
-Each `api` produces one `<apiName>.openapi.json`. An explicit endpoint
+Each boundary-exported `api` produces one `<apiName>.openapi.json`. An explicit endpoint
 `operationId` wins; otherwise the generator uses the endpoint name, qualified
 with the endpoint id when endpoint names collide inside an API. `info.version`
 is a generator option because API versions are not part of the language model.
 
 `apiKeySecurity(...)` maps to an OpenAPI `apiKey` scheme (`in` = `header`,
 `query` or `cookie`; `parameterName` is the wire parameter name).
-`openIdConnectSecurity(...)` maps to `openIdConnect`. Security requirements are
-declared with `securityRequirement({ SchemeName: ["scope"] })` and may be
-attached to an API or a single endpoint.
+`openIdConnectSecurity(...)` maps to `openIdConnect`. Security filters belong to
+an API and reference the actual scheme objects. All filters matching an endpoint
+are ANDed into one Security Requirement Object; an endpoint with no matching
+filter is public. OIDC scopes are optional and may be empty.
+
+`openIdConnectUrl` is optional on the scheme so models can be analyzed before
+deployment. Generating OpenAPI requires it, or a deployment-time mapping:
+
+```ts
+generateOpenApi32(analysis, {
+  openIdConnectUrls: { Oidc: "https://accounts.example.com/.well-known/openid-configuration" },
+});
+```
+
+The OIDC scheme's `scopes` array is a local typed allow-list used to validate
+filter scope names; it is not emitted as non-standard OpenAPI fields. The
+optional filter `accessToken: { format: "jwt" | "opaque" }` is carried in IR for
+consumers but is also not a standard OpenAPI Security Scheme field.
 
 ## Shapes the generator currently rejects
 
@@ -70,6 +85,7 @@ document for:
   negotiation separately
 - duplicate `api` names across modules
 - unresolved endpoint refs or missing content-type on a body
+- an OpenID Connect scheme without `openIdConnectUrl` and no generator-time URL override
 
 ## Known model gaps and next steps
 

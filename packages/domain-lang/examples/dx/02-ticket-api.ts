@@ -1,6 +1,8 @@
 import {
+  alias,
   api,
   apiKeySecurity,
+  defineBoundary,
   defineModule,
   defineProgram,
   endpoint,
@@ -11,12 +13,10 @@ import {
   openIdConnectSecurity,
   optional,
   scalar,
-  securityRequirement,
-  typeAlias,
-  withMetadata,
+  securityFilter,
 } from "domain-lang";
 
-const TicketId = typeAlias("TicketId", scalar("uuid"), {
+const TicketId = alias("TicketId", scalar("uuid"), {
   description: "Support ticket identifier.",
 });
 const Priority = enumeration("Priority", ["Low", "Normal", "Urgent"]);
@@ -24,8 +24,8 @@ const Priority = enumeration("Priority", ["Low", "Normal", "Urgent"]);
 const Ticket = model(
   "Ticket",
   {
-    id: withMetadata(TicketId, { description: "Primary key." }),
-    title: withMetadata(scalar("string"), {
+    id: TicketId,
+    title: scalar("string", {
       constraints: { minLength: 1, maxLength: 160 },
     }),
     priority: Priority,
@@ -71,14 +71,13 @@ const listTickets = endpoint("/tickets", {
   summary: "List tickets",
   operationId: "support.listTickets",
   tags: ["support"],
-  security: [securityRequirement({ Oidc: ["tickets.read"] })],
   method: "GET",
   request: {
     query: {
       status: optional(Priority),
-      limit: withMetadata(optional(scalar("int")), {
+      limit: optional(scalar("int", {
         constraints: { minimum: 1, maximum: 100 },
-      }),
+      })),
     },
     headers: { "X-Request-ID": optional(scalar("uuid")) },
   },
@@ -91,36 +90,52 @@ const listTickets = endpoint("/tickets", {
   },
 });
 
+const ApiKeyAuth = apiKeySecurity({
+  name: "ApiKeyAuth",
+  in: "header",
+  parameterName: "X-API-Key",
+  description: "A service API key.",
+});
+const OidcAuth = openIdConnectSecurity({
+  name: "Oidc",
+  // The discovery URL is supplied at deployment/OpenAPI-generation time.
+  scopes: ["tickets.read", "tickets.write"] as const,
+});
+
 const TicketApi = api({
   name: "TicketApi",
   description: "Support ticket read API.",
   endpoints: [getTicket, listTickets],
-  securitySchemes: [
-    apiKeySecurity({
-      name: "ApiKeyAuth",
-      in: "header",
-      parameterName: "X-API-Key",
-      description: "A service API key.",
-    }),
-    openIdConnectSecurity({
-      name: "Oidc",
-      openIdConnectUrl: "https://accounts.example.com/.well-known/openid-configuration",
+  securityFilters: [
+    // Both filters apply to getTicket (AND); listTickets only needs API key.
+    securityFilter(ApiKeyAuth, { endpoints: [getTicket, listTickets] }),
+    securityFilter(OidcAuth, {
+      endpoints: [getTicket],
+      scopes: ["tickets.read"],
+      accessToken: { format: "jwt" },
     }),
   ],
-  security: [securityRequirement({ ApiKeyAuth: [] })],
 });
 
-export default defineProgram([
-  defineModule({
-    boundary: "support",
-    name: "models",
-    declarations: [TicketId, Priority, Ticket, TicketNotFound, TicketPage],
-  }),
-  defineModule({
-    boundary: "support",
-    name: "tickets",
-    declarations: [],
-    endpoints: [getTicket, listTickets],
-    apis: [TicketApi],
-  }),
-]);
+const SupportBoundary = defineBoundary({
+  name: "support",
+  exportedApis: [TicketApi],
+});
+
+export default defineProgram(
+  [
+    defineModule({
+      boundary: "support",
+      name: "models",
+      declarations: [TicketId, Priority, Ticket, TicketNotFound, TicketPage],
+    }),
+    defineModule({
+      boundary: "support",
+      name: "tickets",
+      declarations: [],
+      endpoints: [getTicket, listTickets],
+      apis: [TicketApi],
+    }),
+  ],
+  [SupportBoundary]
+);

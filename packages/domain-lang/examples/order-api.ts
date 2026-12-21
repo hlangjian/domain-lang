@@ -1,5 +1,6 @@
 import {
   api,
+  defineBoundary,
   defineModule,
   defineProgram,
   endpoint,
@@ -9,10 +10,10 @@ import {
   model,
   optional,
   scalar,
-  typeAlias,
+  alias,
 } from "domain-lang";
 
-const OrderId = typeAlias("OrderId", scalar("uuid"));
+const OrderId = alias("OrderId", scalar("uuid"));
 const OrderStatus = enumeration("OrderStatus", ["Draft", "Placed"]);
 const Order = model("Order", {
   id: OrderId,
@@ -57,6 +58,10 @@ const listOrders = endpoint("/orders", {
 });
 
 const OrderApi = api({ name: "OrderApi", endpoints: [getOrder, listOrders] });
+const ShopBoundary = defineBoundary({
+  name: "shop",
+  exportedApis: [OrderApi],
+});
 
 export default defineProgram([
   defineModule({
@@ -76,4 +81,4 @@ export default defineProgram([
     declarations: [],
     apis: [OrderApi],
   }),
-]);
+], [ShopBoundary]);

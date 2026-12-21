@@ -11,7 +11,7 @@ Work from the repository root.
 
 - `packages/domain-lang/` — the single package `domain-lang`.
   - `src/schema/` — TypeScript builders (`model`, `enumeration`, `union`,
-    `typeAlias`, `service`, `endpoint`, `api`, ...) and `Infer`
+    `alias`, `service`, `endpoint`, `api`, ...) and `Infer`
   - `src/core/` — Domain IR, analyzer, incremental analyzer, TypeScript
     generator, OpenAPI 3.2 generator
   - `src/cli.ts` — `domain-lang` CLI
@@ -54,20 +54,29 @@ name `domain-lang` and resolve `dist` types. `test` depends on
 
 - Builder declarations become IR and must pass `analyzeProgram(analysis)`.
 - TS builder type refs and endpoint refs use direct `targetId`s.
-- `endpoint.request.path` names must exactly match `{name}` placeholders in
-  `endpoint.path`.
+- `endpoint(path, options)` is path-first. `PathParameterNames<Path>` infers the
+  exact `request.path` keys from a string-literal path; runtime checks remain for
+  non-literal paths. `endpoint.request.path` must match the `{name}` placeholders.
+- `alias` is the builder name (`typeAlias` was renamed).
 - `optional(schema)` means optional query/header parameter; otherwise required.
+- Metadata lives directly on constructors (`scalar("string", { description,
+  constraints, ... })`, `optional(item, { ... })`, etc), not in a `withMetadata`
+  wrapper. Nested metadata is stored on `TypeExpressionIR.metadata`.
 - `request.contentType` and `request.body` must be given together.
 - endpoints are attached to modules; `api` references endpoint builder objects
   and can span modules.
-- A boundary's public surface is `public event` closure plus types reachable
-  from API request/response signatures. Do not add a `public` flag to models.
-- `withMetadata` preserves `Infer`, carries field metadata into IR and lets the
-  built-in OpenAPI generator emit JSON Schema keywords. Declarations and
-  endpoint/API options accept contract metadata; `annotations` is the escape
-  hatch for user generators.
+- Boundary exports are explicit: `defineBoundary({ name, exportedEvents,
+  exportedApis })`. `event(...)` has no `public` flag; models also have no
+  `public` flag. One boundary may export multiple APIs (e.g. customer/admin),
+  generating separate OpenAPI files. Only exported APIs are generated.
+- Security is API-scoped via `securityFilter(schemeObject, { endpoints, scopes?,
+  accessToken? })`. Multiple filters on one endpoint are AND; uncovered
+  endpoints are public. OIDC scopes are optional (empty means auth without extra
+  scopes), `openIdConnectUrl` is optional until generation, and access-token
+  format (`jwt` / `opaque`) is IR-only metadata.
 - Builder construction checks locally decidable duplicates and metadata/security
-  misuse. Whole-program semantics stay in `analyzeProgram`.
+  misuse. Whole-program semantics stay in `analyzeProgram`; incremental analysis
+  receives boundary IR as its second `analyze(sources, boundaries)` argument.
 - `SpikeDiagnostic.module` is a logical module path (for example `shop/models`),
   not a filesystem path; never show `.domain` as a file location.
 - `generateTypeScript` / `generateOpenApi32` are pure functions returning files;

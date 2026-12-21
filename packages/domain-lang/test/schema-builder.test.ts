@@ -12,7 +12,7 @@ import {
   optional,
   scalar,
   service,
-  typeAlias,
+  alias,
   union,
   variant,
   analyzeProgram,
@@ -22,7 +22,7 @@ import {
 
 describe("TypeScript schema builder", () => {
   it("builds IR, analyzes it, and infers TypeScript model types", () => {
-    const OrderId = typeAlias("OrderId", scalar("uuid"), { description: "Order identifier." });
+    const OrderId = alias("OrderId", scalar("uuid"), { description: "Order identifier." });
     const Status = enumeration("Status", ["Draft", "Placed"]);
     const Placement = model("Placement", { placedAt: scalar("instant") });
     const Order = model("Order", {
@@ -37,7 +37,7 @@ describe("TypeScript schema builder", () => {
       Placed: variant(Placement, { description: "Placed order." }),
     });
     const NotFound = error("NotFound", { orderId: OrderId });
-    const Submitted = event("Submitted", { orderId: OrderId }, { public: true });
+    const Submitted = event("Submitted", { orderId: OrderId });
     const PlacementService = service("PlacementService", {
       place: operation({
         description: "Place an order.",

@@ -44,7 +44,6 @@ function buildProgram(): DomainProgramIR {
             id: symbolId(path, "PriceEvent"),
             kind: "event",
             name: "PriceEvent",
-            isPublic: true,
             fields: [
               {
                 name: "money",
@@ -71,6 +70,12 @@ function buildProgram(): DomainProgramIR {
             ],
           },
         ],
+      },
+    ],
+    boundaries: [
+      {
+        name: "sales",
+        exportedEvents: [symbolId(path, "PriceEvent")],
       },
     ],
   };

@@ -45,16 +45,16 @@ import {
 - TypeScript builders for models, enums, closed unions, events, errors,
   services, type aliases, lists, maps, optional fields and lazy refs
 - Independent `endpoint` and `api` builders for HTTP API contracts
-- `withMetadata` field metadata/constraints plus declaration metadata:
+- Schema constructors take typed metadata/constraints directly:
   descriptions, examples, defaults, deprecation and custom annotations
-- API/operation metadata: `summary`, `operationId`, `tags`, `deprecated`, API keys and OpenID Connect security
+- API-scoped `securityFilter`s: API key / OpenID Connect, scopes, access-token format and AND composition
 - Static `Infer<typeof Schema>` output types for models, enums and unions
 - Semantic analysis: unresolved types, builtin usage, boundary visibility,
   path/parameter matching, response structure checks, endpoint/API validation
 - Incremental analysis with direct `targetId` dependency tracking
 - TypeScript code generation
 - OpenAPI 3.2 JSON generation from API declarations
-- Boundary public surface includes public events and API signatures; diagnostics use logical module paths without fake `.domain` file locations
+- Boundary declares `exportedEvents` and `exportedApis`; diagnostics use logical module paths without fake `.domain` file locations
 - CLI commands `check`, `gen` and `openapi`
 
 ## Install and verify
@@ -140,7 +140,7 @@ generator mapping and known gaps.
   enums, unions, maps and `Infer`
 - `packages/domain-lang/examples/dx/02-ticket-api.ts` — operation metadata,
   API keys, OpenID Connect, parameter constraints and security requirements
-- `packages/domain-lang/examples/dx/03-boundaries.ts` — public event closure
+- `packages/domain-lang/examples/dx/03-boundaries.ts` — boundary-exported events/APIs
   and an API-exposed type consumable from another boundary
 - `packages/domain-lang/examples/order-flow.ts` — models, unions, events, errors,
   services and boundaries

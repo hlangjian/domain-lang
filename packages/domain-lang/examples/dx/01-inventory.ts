@@ -7,14 +7,13 @@ import {
   model,
   optional,
   scalar,
-  typeAlias,
+  alias,
   union,
   variant,
-  withMetadata,
   type Infer,
 } from "domain-lang";
 
-const Sku = typeAlias("Sku", scalar("string"), {
+const Sku = alias("Sku", scalar("string"), {
   description: "Stock keeping unit.",
   examples: ["BOOK-0001"],
   constraints: { pattern: "^[A-Z]{3,5}-\\d{4}$" },
@@ -24,22 +23,22 @@ const Category = enumeration("Category", ["Book", "Device"], {
   description: "A top-level catalog category.",
 });
 
-const Quantity = withMetadata(scalar("int"), {
+const Quantity = scalar("int", {
   description: "A non-negative item count.",
   constraints: { minimum: 0, maximum: 9999 },
 });
 
 const BookDetails = model("BookDetails", {
-  isbn: withMetadata(scalar("string"), {
+  isbn: scalar("string", {
     examples: ["978-0-13-110362-7"],
   }),
-  pages: withMetadata(scalar("int"), {
+  pages: scalar("int", {
     constraints: { minimum: 1 },
   }),
 });
 
 const DeviceDetails = model("DeviceDetails", {
-  warrantyMonths: withMetadata(scalar("int"), {
+  warrantyMonths: scalar("int", {
     constraints: { minimum: 0 },
   }),
 });
@@ -52,8 +51,8 @@ const ItemDetails = union("ItemDetails", {
 const StockItem = model(
   "StockItem",
   {
-    sku: withMetadata(Sku, { description: "Stable catalog identifier." }),
-    name: withMetadata(scalar("string"), {
+    sku: Sku,
+    name: scalar("string", {
       constraints: { minLength: 1, maxLength: 120 },
     }),
     category: Category,

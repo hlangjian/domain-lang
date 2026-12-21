@@ -4,6 +4,7 @@ import {
   analyzeProgram,
   api,
   apiKeySecurity,
+  defineBoundary,
   defineModule,
   defineProgram,
   endpoint,
@@ -13,8 +14,7 @@ import {
   optional,
   publicNamesByBoundary,
   scalar,
-  securityRequirement,
-  withMetadata,
+  securityFilter,
   type Infer,
 } from "../src/index.js";
 
@@ -34,6 +34,11 @@ describe("boundary visibility", () => {
     });
     const MoneyApi = api({ name: "MoneyApi", endpoints: [getMoney] });
     const BillingView = model("BillingView", { money: Money });
+    const SalesBoundary = defineBoundary({
+      name: "sales",
+      ...(includeApi ? { exportedApis: [MoneyApi] } : {}),
+    });
+    const BillingBoundary = defineBoundary({ name: "billing" });
     return {
       Money,
       analysis: analyzeProgram(
@@ -50,7 +55,7 @@ describe("boundary visibility", () => {
             name: "consumer",
             declarations: [BillingView],
           }),
-        ])
+        ], [SalesBoundary, BillingBoundary])
       ),
     };
   }
@@ -70,7 +75,7 @@ describe("boundary visibility", () => {
     }
     expect(diagnostic.module).toBe("billing/consumer");
     expect(diagnostic.message).toContain("sales/money#Money");
-    expect(diagnostic.message).toContain("public event or API");
+    expect(diagnostic.message).toContain("exported event or API");
     expect(diagnostic.message).not.toContain(".domain");
     expect(JSON.stringify(diagnostic)).not.toContain(".domain");
   });
@@ -81,21 +86,24 @@ describe("builder metadata and validation", () => {
     const Order = model(
       "Order",
       {
-        id: withMetadata(scalar("uuid"), {
+        id: scalar("uuid", {
           description: "Order identifier.",
           deprecated: true,
           examples: ["00000000-0000-0000-0000-000000000000"],
           constraints: { pattern: "^[0-9a-f-]+$" },
           annotations: { ui: { hidden: true } },
         }),
-        total: withMetadata(scalar("decimal"), {
+        total: scalar("decimal", {
           default: "0",
           constraints: { minimum: 0 },
         }),
-        note: withMetadata(optional(scalar("string")), {
-          description: "Optional note.",
-          constraints: { maxLength: 200 },
-        }),
+        note: optional(
+          scalar("string", {
+            description: "Optional note.",
+            constraints: { maxLength: 200 },
+          }),
+          { deprecated: true }
+        ),
       },
       {
         description: "An order.",
@@ -111,7 +119,6 @@ describe("builder metadata and validation", () => {
       description: "Returns one order.",
       tags: ["orders"],
       deprecated: true,
-      security: [securityRequirement({ ApiKeyAuth: [] })],
       method: "GET",
       request: { path: { id: scalar("uuid") } },
       responses: {
@@ -122,22 +129,32 @@ describe("builder metadata and validation", () => {
         },
       },
     });
+    const ApiKeyAuth = apiKeySecurity({
+      name: "ApiKeyAuth",
+      in: "header",
+      parameterName: "X-API-Key",
+      description: "API key.",
+    });
+    const OidcAuth = openIdConnectSecurity({
+      name: "Oidc",
+      openIdConnectUrl: "https://example.com/.well-known/openid-configuration",
+      scopes: ["orders.read"] as const,
+    });
     const OrdersApi = api({
       name: "OrdersApi",
       endpoints: [getOrder],
-      securitySchemes: [
-        apiKeySecurity({
-          name: "ApiKeyAuth",
-          in: "header",
-          parameterName: "X-API-Key",
-          description: "API key.",
-        }),
-        openIdConnectSecurity({
-          name: "Oidc",
-          openIdConnectUrl: "https://example.com/.well-known/openid-configuration",
+      securityFilters: [
+        securityFilter(ApiKeyAuth, { endpoints: [getOrder] }),
+        securityFilter(OidcAuth, {
+          endpoints: [getOrder],
+          scopes: ["orders.read"],
+          accessToken: { format: "jwt" },
         }),
       ],
-      security: [securityRequirement({ ApiKeyAuth: [] })],
+    });
+    const ShopBoundary = defineBoundary({
+      name: "shop",
+      exportedApis: [OrdersApi],
     });
     const program = defineProgram([
       defineModule({
@@ -147,7 +164,7 @@ describe("builder metadata and validation", () => {
         endpoints: [getOrder],
         apis: [OrdersApi],
       }),
-    ]);
+    ], [ShopBoundary]);
     const analysis = analyzeProgram(program);
     expect(analysis.diagnostics).toEqual([]);
 
@@ -170,7 +187,8 @@ describe("builder metadata and validation", () => {
       default: "0",
       constraints: { minimum: 0 },
     });
-    expect(orderIR.fields[2]).toMatchObject({
+    expect(orderIR.fields[2]).toMatchObject({ deprecated: true });
+    expect(orderIR.fields[2].type.args[0].metadata).toMatchObject({
       description: "Optional note.",
       constraints: { maxLength: 200 },
     });
@@ -182,7 +200,13 @@ describe("builder metadata and validation", () => {
 
     const [generated] = generateOpenApi32(analysis, { apiVersion: "2.0.0" });
     expect((await validate(generated.document)).valid).toBe(true);
-    expect(generated.document.security).toEqual([{ ApiKeyAuth: [] }]);
+    expect(generated.document.security).toBeUndefined();
+    const apiIR = analysis.modules.get("shop/orders.domain")!.ir.apis?.[0];
+    expect(apiIR?.securityFilters?.[1]).toMatchObject({
+      schemeName: "Oidc",
+      scopes: ["orders.read"],
+      accessToken: { format: "jwt" },
+    });
     expect(generated.document.components.securitySchemes).toEqual({
       ApiKeyAuth: {
         type: "apiKey",
@@ -202,7 +226,7 @@ describe("builder metadata and validation", () => {
       description: "Returns one order.",
       deprecated: true,
       tags: ["orders"],
-      security: [{ ApiKeyAuth: [] }],
+      security: [{ ApiKeyAuth: [], Oidc: ["orders.read"] }],
     });
     const orderSchema = generated.document.components.schemas.Order as any;
     expect(orderSchema).toMatchObject({
@@ -222,6 +246,7 @@ describe("builder metadata and validation", () => {
     });
     expect(orderSchema.properties.note).toMatchObject({
       description: "Optional note.",
+      deprecated: true,
       maxLength: 200,
     });
     expect(orderSchema.required).toEqual(["id", "total"]);
@@ -243,17 +268,34 @@ describe("builder metadata and validation", () => {
       ])
     ).toThrow(/duplicate module 'sales\/same'/);
     expect(() =>
-      withMetadata(scalar("string"), { constraints: { minLength: -1 } })
+      scalar("string", { constraints: { minLength: -1 } })
     ).toThrow(/non-negative integer/);
     expect(() =>
-      withMetadata(scalar("string"), { constraints: { pattern: "[" } })
+      scalar("string", { constraints: { pattern: "[" } })
     ).toThrow(/valid regular expression/);
+    const Oidc = openIdConnectSecurity({
+      name: "Oidc",
+      scopes: ["orders.read"] as const,
+    });
     expect(() =>
-      api({ name: "BadApi", endpoints: [], security: [securityRequirement({ missing: [] })] })
-    ).toThrow(/undeclared scheme 'missing'/);
+      securityFilter(Oidc, { endpoints: [], scopes: ["orders.write" as never] })
+    ).toThrow(/not declared by security scheme/);
+    const ApiKey = apiKeySecurity({
+      name: "ApiKeyAuth",
+      in: "header",
+      parameterName: "X-API-Key",
+    });
+    expect(() =>
+      securityFilter(ApiKey, { endpoints: [], scopes: ["orders.read"] } as any)
+    ).toThrow(/cannot declare scopes/);
+    const compileTimeOnly = () => {
+      // @ts-expect-error -- scope is not declared by OidcAuth
+      securityFilter(Oidc, { endpoints: [], scopes: ["orders.write"] });
+    };
+    void compileTimeOnly;
 
-    // The generic metadata wrapper preserves Infer and checks default/examples.
+    // Scalar metadata is typed against the scalar's output.
     // @ts-expect-error -- default must match scalar("int") output
-    withMetadata(scalar("int"), { default: "zero" });
+    scalar("int", { default: "zero" });
   });
 });

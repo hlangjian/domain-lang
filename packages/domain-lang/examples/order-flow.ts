@@ -1,6 +1,7 @@
 import {
   defineModule,
   defineProgram,
+  defineBoundary,
   enumeration,
   error,
   event,
@@ -11,7 +12,7 @@ import {
   optional,
   scalar,
   service,
-  typeAlias,
+  alias,
   union,
   variant,
 } from "domain-lang";
@@ -29,9 +30,9 @@ const pricing = defineModule({
 });
 
 // ordering
-const OrderId = typeAlias("OrderId", scalar("uuid"));
-const CustomerId = typeAlias("CustomerId", scalar("uuid"));
-const Sku = typeAlias("Sku", scalar("string"));
+const OrderId = alias("OrderId", scalar("uuid"));
+const CustomerId = alias("CustomerId", scalar("uuid"));
+const Sku = alias("Sku", scalar("string"));
 const OrderChannel = enumeration("OrderChannel", ["Web", "Mobile"]);
 const OrderLineDraft = model("OrderLineDraft", {
   sku: Sku,
@@ -91,8 +92,7 @@ const OrderSubmitted = event(
     lines: list(OrderLine),
     total: Money,
     submittedAt: scalar("instant"),
-  },
-  { public: true }
+  }
 );
 const OrderPlacement = service("OrderPlacement", {
   placeOrder: operation({
@@ -131,7 +131,7 @@ const ordering = defineModule({
 });
 
 // fulfillment (only reaches the public surface of sales)
-const WarehouseId = typeAlias("WarehouseId", scalar("uuid"));
+const WarehouseId = alias("WarehouseId", scalar("uuid"));
 const ShipmentPlan = model("ShipmentPlan", {
   orderId: OrderId,
   warehouseId: WarehouseId,
@@ -159,4 +159,13 @@ const shipping = defineModule({
   ],
 });
 
-export default defineProgram([pricing, ordering, shipping]);
+const SalesBoundary = defineBoundary({
+  name: "sales",
+  exportedEvents: [OrderSubmitted],
+});
+const FulfillmentBoundary = defineBoundary({ name: "fulfillment" });
+
+export default defineProgram(
+  [pricing, ordering, shipping],
+  [SalesBoundary, FulfillmentBoundary]
+);
