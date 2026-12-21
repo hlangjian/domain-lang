@@ -76,7 +76,9 @@ D types; the built-in TS/OpenAPI generators are reference implementations.
   becoming meaningless JSON Schema keywords on strings. For `$ref` fields the
   generator resolves the target through alias chains before filtering, so
   string-wire aliases drop numeric constraints while numeric `int` aliases keep
-  them.
+  them. Union declarations are generated as `oneOf` object branches, so their
+  metadata is filtered as `object` constraints (`minProperties` is meaningful,
+  `minimum` is not emitted).
 
 ### Streaming media types
 

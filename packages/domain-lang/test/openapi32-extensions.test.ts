@@ -11,6 +11,8 @@ import {
   model,
   optional,
   scalar,
+  union,
+  variant,
   type DomainProgramIR,
 } from "../src/index.js";
 
@@ -150,5 +152,27 @@ describe("OpenAPI 3.2 request, response and streaming extensions", () => {
       $ref: "#/components/schemas/OrderEvent",
     });
     expect((await validate(ndjson)).valid).toBe(true);
+  });
+
+  it("filters union declaration constraints by its generated object type", async () => {
+    const Cat = model("Cat", { name: scalar("string") });
+    const Pet = union(
+      "Pet",
+      { Cat: variant(Cat) },
+      { constraints: { minimum: 0, minProperties: 1 } }
+    );
+    const getPet = endpoint("/pet", {
+      name: "getPet",
+      method: "GET",
+      responses: {
+        Ok: { statusCode: 200, contentType: "application/json", body: Pet },
+      },
+    });
+    const document = documentFor(getPet);
+    const petSchema = document.components.schemas.Pet as Record<string, unknown>;
+    expect(petSchema).toHaveProperty("oneOf");
+    expect(petSchema).toHaveProperty("minProperties", 1);
+    expect(petSchema).not.toHaveProperty("minimum");
+    expect((await validate(document)).valid).toBe(true);
   });
 });

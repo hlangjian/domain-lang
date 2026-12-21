@@ -1167,6 +1167,20 @@ export function defineProgram(boundaries: readonly BoundaryBuilder[]): DomainPro
       endpointOwners.set(endpointBuilder, moduleIndex);
     }
   });
+  const apiOwners = new Map<ApiBuilder, number>();
+  moduleEntries.forEach((entry, moduleIndex) => {
+    for (const apiBuilder of entry.module.apis ?? []) {
+      const previousOwner = apiOwners.get(apiBuilder);
+      if (previousOwner !== undefined && previousOwner !== moduleIndex) {
+        const previousPath = modulePaths[previousOwner].replace(/\.domain$/, "");
+        const currentPath = modulePaths[moduleIndex].replace(/\.domain$/, "");
+        throw new TypeError(
+          `defineProgram: api '${apiBuilder.name}' is listed in multiple modules ('${previousPath}' and '${currentPath}'); an api must belong to one module`
+        );
+      }
+      apiOwners.set(apiBuilder, moduleIndex);
+    }
+  });
 
   // Explicitly declared objects are owned by the module that listed them.
   const explicitOwners = new Map<DeclarationBuilder, number>();

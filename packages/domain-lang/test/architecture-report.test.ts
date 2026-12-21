@@ -194,6 +194,44 @@ describe("architecture report", () => {
     );
   });
 
+  it("reports duplicate API names across modules as a signal", () => {
+    const first = endpoint("/first", {
+      name: "first",
+      method: "GET",
+      responses: { Ok: { statusCode: 204 } },
+    });
+    const second = endpoint("/second", {
+      name: "second",
+      method: "GET",
+      responses: { Ok: { statusCode: 204 } },
+    });
+    const FirstApi = api({ name: "DupApi", endpoints: [first] });
+    const SecondApi = api({ name: "DupApi", endpoints: [second] });
+    const a = defineModule({ name: "a", endpoints: [first], apis: [FirstApi] });
+    const b = defineModule({ name: "b", endpoints: [second], apis: [SecondApi] });
+    const analysis = analyzeProgram(
+      defineProgram([
+        defineBoundary({
+          name: "demo",
+          modules: [a, b],
+          exportedApis: [FirstApi],
+        }),
+      ])
+    );
+    expect(analysis.diagnostics).toEqual([]);
+    const report = generateArchitectureReport(analysis).report;
+    expect(report.signals).toContainEqual(
+      expect.objectContaining({
+        kind: "duplicate-api-name",
+        details: {
+          name: "DupApi",
+          apis: ["demo/a#DupApi", "demo/b#DupApi"],
+          modules: ["demo/a", "demo/b"],
+        },
+      })
+    );
+  });
+
   it("writes architecture.json and architecture.md through the CLI", async () => {
     const outDir = mkdtempSync(join(tmpdir(), "domain-architecture-"));
     try {

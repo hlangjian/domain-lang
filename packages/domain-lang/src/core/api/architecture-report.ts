@@ -116,7 +116,8 @@ export interface ArchitectureEventReport {
 export type ArchitectureSignalKind =
   | "boundary-cycle"
   | "unexported-api"
-  | "duplicate-declaration-name";
+  | "duplicate-declaration-name"
+  | "duplicate-api-name";
 
 export interface ArchitectureSignal {
   readonly kind: ArchitectureSignalKind;
@@ -674,6 +675,24 @@ function buildReport(analysis: ProjectAnalysis): ArchitectureReport {
         kind: "unexported-api",
         message: `API '${api.name}' is declared in boundary '${api.boundary}' but is not exported`,
         details: { api: api.id, boundary: api.boundary },
+      });
+    }
+  }
+  const apisByName = new Map<string, { ids: string[]; modules: Set<string> }>();
+  for (const api of apis) {
+    const group = apisByName.get(api.name) ?? { ids: [], modules: new Set<string>() };
+    group.ids.push(api.id);
+    group.modules.add(api.module);
+    apisByName.set(api.name, group);
+  }
+  for (const [name, group] of [...apisByName.entries()].sort(([a], [b]) =>
+    compareStrings(a, b)
+  )) {
+    if (group.ids.length > 1) {
+      signals.push({
+        kind: "duplicate-api-name",
+        message: `API name '${name}' appears in multiple modules: ${sortStrings(group.modules).join(", ")}`,
+        details: { name, apis: sortStrings(group.ids), modules: sortStrings(group.modules) },
       });
     }
   }

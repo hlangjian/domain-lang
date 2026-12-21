@@ -90,4 +90,25 @@ describe("API endpoint boundary ownership", () => {
       );
     }
   });
+
+  it("rejects the same API object listed in multiple modules independent of module order", () => {
+    const getM = endpoint("/m", {
+      name: "getM",
+      method: "GET",
+      responses: { Ok: { statusCode: 204 } },
+    });
+    const MApi = api({ name: "MApi", endpoints: [getM] });
+    const a = defineModule({ name: "a", endpoints: [getM], apis: [MApi] });
+    const b = defineModule({ name: "b", apis: [MApi] });
+    for (const modules of [
+      [a, b],
+      [b, a],
+    ]) {
+      expect(() =>
+        defineProgram([
+          defineBoundary({ name: "demo", modules, exportedApis: [MApi] }),
+        ])
+      ).toThrow(/api 'MApi' is listed in multiple modules/);
+    }
+  });
 });

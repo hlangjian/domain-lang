@@ -170,6 +170,9 @@ function schemaTypeForReference(
       return "string";
     case "typeAlias":
       return schemaTypeForReference(symbol.declaration.target, analysis, seenSymbols);
+    case "union":
+      // The generated union representation is an object discriminated by `kind`.
+      return "object";
     default:
       return undefined;
   }
@@ -429,7 +432,7 @@ function symbolSchema(
         };
         return applyMetadata(branch, variant);
       });
-      return applyMetadata({ oneOf: branches }, declaration);
+      return applyMetadata({ oneOf: branches }, declaration, "object");
     }
     case "typeAlias":
       return applyMetadata(

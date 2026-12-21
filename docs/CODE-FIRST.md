@@ -236,6 +236,10 @@ Builder rules:
   endpoint references are rejected by `defineProgram` and `analyzeProgram`
 - an endpoint object must be listed by exactly one module; listing the same
   endpoint in multiple modules is an order-independent ownership error
+- an api object must also be listed by exactly one module; listing the same
+  api in multiple modules is an order-independent ownership error (two
+  different api objects with the same name remain an OpenAPI-generator error
+  and an architecture-report signal)
 - API endpoint refs use direct `targetId`
 - whole-program diagnostics come from `analyzeProgram`
 - generators are pure functions returning files; they do not write to disk

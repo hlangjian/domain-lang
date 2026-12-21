@@ -136,6 +136,8 @@ Deterministic, review-only candidates:
   (the OpenAPI generator ignores it)
 - `duplicate-declaration-name` — the same declaration name appears in multiple
   boundaries; possible shared-model/domain-name review candidate
+- `duplicate-api-name` — different API declarations in different modules use the
+  same name; OpenAPI generation would reject the duplicate output file
 
 Signals include evidence in `details` and a readable `message`. They are not
 errors and may be intentional; an agent should reason about business context

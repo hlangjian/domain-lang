@@ -79,7 +79,8 @@ name `domain-lang` and resolve `dist` types. `test` depends on
   modules inside its own boundary, but cross-boundary endpoint references are
   rejected by `defineProgram` and diagnosed as `DSL6018` by the analyzer. One
   endpoint object may be listed in exactly one module; duplicate endpoint
-  ownership is rejected instead of last-wins.
+  ownership is rejected instead of last-wins. The same holds for one API object
+  listed in multiple modules.
 - Boundary owns its modules and exports: `defineBoundary({ name, modules,
   exportedEvents, exportedApis })`; `defineModule` has no `boundary` field and
   `defineProgram(boundaries)` is the only top-level program input. `event(...)` has no `public` flag; models also have no
@@ -101,7 +102,8 @@ name `domain-lang` and resolve `dist` types. `test` depends on
   `{ report, files }`; files are `architecture.json` and `architecture.md`.
   Report facts use logical ids/module paths (no `.domain`) and never mutate the
   model. Signals (`boundary-cycle`, `unexported-api`,
-  `duplicate-declaration-name`) are review candidates, not errors.
+  `duplicate-declaration-name`, `duplicate-api-name`) are review candidates,
+  not errors.
 - `generateOpenApi32` throws for shapes it cannot faithfully map (same-status
   response branches with different headers, mixed body/no-body, `Accept` /
   `Authorization` header params). Don't weaken this silently.
@@ -110,7 +112,8 @@ name `domain-lang` and resolve `dist` types. `test` depends on
   `itemSchema` (SSE uses a `data` contentMediaType/contentSchema envelope).
   Numeric constraints on string-wire `long`/`decimal` stay IR-only and are not
   emitted as non-applicable numeric JSON Schema keywords. Resolve alias `$ref`
-  targets through alias chains before deciding which constraints apply.
+  targets through alias chains before deciding which constraints apply; union
+  `oneOf` schemas use the `object` type hint.
 - Shared diagnostics codes retain their `DSL*` prefix for compatibility.
 - Keep semantic rules shared by full and incremental analysis.
 
