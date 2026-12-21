@@ -79,7 +79,7 @@ Before the package is published to npm, another project can install the
 package straight from this repository's monorepo subdirectory:
 
 ```powershell
-npm install "git+https://github.com/hlangjian/domain-lang.git#5129164053e1afb4348d6a55259cb967fb80f372::path:packages/domain-lang"
+npm install "git+https://github.com/hlangjian/domain-lang.git#0035366e1bcc3ee5411c329d83c56063dfb7453e::path:packages/domain-lang"
 ```
 
 The `path:` subdirectory part is required. The install runs the package's
