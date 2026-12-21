@@ -14,7 +14,6 @@ Work from the repository root.
     `alias`, `service`, `endpoint`, `api`, ...) and `Infer`
   - `src/core/` — Domain IR, analyzer, incremental analyzer, TypeScript
     generator, OpenAPI 3.2 generator, architecture report
-  - `src/vite.ts` — experimental `domain-lang/vite` source-range plugin
   - `src/cli.ts` — `domain-lang` CLI
   - `test/` — all tests; `examples/` — TS examples, generated OpenAPI and architecture report
 - `docs/` — code-first, OpenAPI, architecture report notes and publishing.
@@ -92,11 +91,6 @@ name `domain-lang` and resolve `dist` types. `test` depends on
   receives boundary IR as its second `analyze(sources, boundaries)` argument.
 - `SpikeDiagnostic.module` is a logical module path (for example `shop/models`),
   not a filesystem path; never show `.domain` as a file location.
-- Builders normally carry no source range. The experimental optional
-  `domain-lang/vite` plugin wraps direct builder calls with `withSourceRange`
-  (hidden Symbol metadata); builder conversion copies the range into IR so
-  diagnostics include `range.file` + line/character. It covers Vite transforms
-  only, not the CLI loader, and its transform returns no source map.
 - `generateTypeScript` / `generateOpenApi32` are pure functions returning files;
   the CLI only adds file writing.
 - `generateArchitectureReport(analysis)` is deterministic and returns

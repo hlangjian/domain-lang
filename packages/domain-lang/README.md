@@ -77,9 +77,6 @@ Builder highlights:
 - `generateArchitectureReport(analysis)` emits `architecture.json` and
   `architecture.md` with boundary surfaces, boundary dependency graph,
   context-rich symbol dependencies, API/event catalogs and review signals
-- experimental `domain-lang/vite` plugin `domainLangSourceRanges()` injects
-  builder call ranges for Vite-loaded schema modules (optional Vite 7 /
-  TypeScript 5 peers; see the repository docs for limits)
 
 See the repository [README](https://github.com/hlangjian/domain-lang#readme)
 and [code-first guide](https://github.com/hlangjian/domain-lang/blob/main/docs/CODE-FIRST.md)

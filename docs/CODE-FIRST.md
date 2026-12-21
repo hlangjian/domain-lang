@@ -317,13 +317,6 @@ Whole-program checks stay in `analyzeProgram`. Diagnostics carry a logical
 `module` path such as `shop/models`, never a claim that `.domain` is a
 filesystem file. Module addresses inside symbol IDs remain internal.
 
-By default builder-produced diagnostics have no source range. The optional
-experimental `domain-lang/vite` plugin (`domainLangSourceRanges()`) injects
-original TS source positions into builder objects; those positions propagate
-to existing IR `range` fields and diagnostics. `SourceRange.file` is then a
-POSIX path relative to Vite's root. The normal CLI and other loaders are not
-covered by this plugin. See [VITE-SOURCE-RANGES.md](VITE-SOURCE-RANGES.md).
-
 ## CLI
 
 After `pnpm build`:

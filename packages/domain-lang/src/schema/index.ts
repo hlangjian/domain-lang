@@ -1,5 +1,4 @@
 import {
-  getSourceRange,
   symbolId,
   type AccessTokenExpectationIR,
   type ApiIR,
@@ -775,11 +774,6 @@ function metadataFromSchema(schema: Schema<any>): MetadataIR {
   return (schema as { readonly metadata?: MetadataIR }).metadata ?? {};
 }
 
-function sourceRangeField(value: unknown): { range?: ReturnType<typeof getSourceRange> } {
-  const range = getSourceRange(value);
-  return range ? { range } : {};
-}
-
 function toTypeExpression(
   schema: Schema<any>,
   context: TypeReferenceContext,
@@ -789,7 +783,6 @@ function toTypeExpression(
     toTypeExpression(item, itemContext, ids);
   const metadata = metadataFromSchema(schema);
   const metadataField = Object.keys(metadata).length > 0 ? { metadata } : {};
-  const rangeField = sourceRangeField(schema);
   switch (schema.kind) {
     case "optional":
       return {
@@ -797,7 +790,6 @@ function toTypeExpression(
         args: [build((schema as OptionalSchema<any>).item, "typeArgument")],
         context,
         ...metadataField,
-        ...rangeField,
       };
     case "list":
       return {
@@ -805,7 +797,6 @@ function toTypeExpression(
         args: [build((schema as ListSchema<any>).item, "typeArgument")],
         context,
         ...metadataField,
-        ...rangeField,
       };
     case "map": {
       const mapSchema = schema as MapSchema<any, any>;
@@ -814,36 +805,18 @@ function toTypeExpression(
         args: [build(mapSchema.key, "typeArgument"), build(mapSchema.value, "typeArgument")],
         context,
         ...metadataField,
-        ...rangeField,
       };
     }
     case "lazy":
-      return {
-        ...build((schema as LazySchema<any>).get(), context),
-        ...metadataField,
-        ...rangeField,
-      };
+      return { ...build((schema as LazySchema<any>).get(), context), ...metadataField };
     case "scalar":
-      return {
-        name: (schema as ScalarSchema).scalar,
-        args: [],
-        context,
-        ...metadataField,
-        ...rangeField,
-      };
+      return { name: (schema as ScalarSchema).scalar, args: [], context, ...metadataField };
     default: {
       const id = ids.get(schema as DeclarationBuilder);
       if (!id) {
         throw new Error(`TypeScript schema '${schema.name}' is not declared in this program`);
       }
-      return {
-        name: schema.name,
-        targetId: id,
-        args: [],
-        context,
-        ...metadataField,
-        ...rangeField,
-      };
+      return { name: schema.name, targetId: id, args: [], context, ...metadataField };
     }
   }
 }
@@ -855,7 +828,6 @@ function buildFields(
   return Object.entries(fields).map(([name, schema]) => ({
     name,
     type: toTypeExpression(schema, "field", ids),
-    ...sourceRangeField(schema),
     ...metadataFromSchema(schema),
   }));
 }
@@ -868,7 +840,6 @@ function buildDeclaration(
   const base = {
     id: ids.get(declaration)!,
     name: declaration.name,
-    ...sourceRangeField(declaration),
     ...normalizeMetadata(declaration),
   };
   switch (declaration.kind) {
@@ -902,7 +873,6 @@ function buildDeclaration(
       ).map(
         ([name, variantSchema]) => ({
           name,
-          ...sourceRangeField(variantSchema),
           ...normalizeMetadata(variantSchema),
           payload: variantSchema.payload
             ? toTypeExpression(variantSchema.payload, "unionPayload", ids)
@@ -920,12 +890,10 @@ function buildDeclaration(
       ).map(
         ([name, operationSchema]) => ({
           name,
-          ...sourceRangeField(operationSchema),
           ...normalizeMetadata(operationSchema),
           params: Object.entries(operationSchema.params).map(([paramName, schema]) => ({
             name: paramName,
             type: toTypeExpression(schema, "parameter", ids),
-            ...sourceRangeField(schema),
             ...metadataFromSchema(schema),
           })),
           result: toTypeExpression(operationSchema.result, "operationResult", ids),
@@ -959,7 +927,6 @@ function buildHeaderFields(
       name,
       type: toTypeExpression(parameter.type, "apiHeader", ids),
       required: parameter.required,
-      ...sourceRangeField(schema),
       ...metadataFromSchema(schema),
     };
   });
@@ -979,7 +946,6 @@ function buildEndpoint(
     path: Object.entries(request.path ?? {}).map(([name, schema]): PathParameterIR => ({
       name,
       type: toTypeExpression(schema, "apiPath", ids),
-      ...sourceRangeField(schema),
       ...metadataFromSchema(schema),
     })),
     query: Object.entries(request.query ?? {}).map(([name, schema]): QueryParameterIR => {
@@ -988,7 +954,6 @@ function buildEndpoint(
         name,
         type: toTypeExpression(parameter.type, "apiQuery", ids),
         required: parameter.required,
-        ...sourceRangeField(schema),
         ...metadataFromSchema(schema),
       };
     }),
@@ -999,7 +964,6 @@ function buildEndpoint(
         name,
         type: toTypeExpression(parameter.type, "apiCookie", ids),
         required: parameter.required,
-        ...sourceRangeField(schema),
         ...metadataFromSchema(schema),
       };
     }),
@@ -1012,7 +976,6 @@ function buildEndpoint(
     ([name, response]) => ({
       name,
       statusCode: response.statusCode,
-      ...sourceRangeField(response),
       ...normalizeMetadata(response),
       ...(response.contentType !== undefined ? { contentType: response.contentType } : {}),
       headers: buildHeaderFields(response.headers, ids),
@@ -1024,7 +987,6 @@ function buildEndpoint(
   return {
     id,
     name: endpointBuilder.name,
-    ...sourceRangeField(endpointBuilder),
     ...normalizeMetadata(endpointBuilder),
     method: endpointBuilder.method,
     path: endpointBuilder.path,
@@ -1050,7 +1012,7 @@ function buildApi(
         `Api '${apiBuilder.name}' references endpoint '${endpointBuilder.name}' which is not declared in this program`
       );
     }
-    return { name: endpointBuilder.name, targetId, ...sourceRangeField(endpointBuilder) };
+    return { name: endpointBuilder.name, targetId };
   });
   const securitySchemesByName = new Map<string, SecuritySchemeIR>();
   const securityFilters: SecurityFilterIR[] = [];
@@ -1081,7 +1043,6 @@ function buildApi(
   return {
     id: symbolId(modulePath, apiBuilder.name),
     name: apiBuilder.name,
-    ...sourceRangeField(apiBuilder),
     ...normalizeMetadata(apiBuilder),
     ...(securitySchemesByName.size > 0
       ? { securitySchemes: [...securitySchemesByName.values()] }
@@ -1342,7 +1303,6 @@ export function defineProgram(boundaries: readonly BoundaryBuilder[]): DomainPro
       path: modulePaths[index],
       boundary: boundary.name,
       declaredName: module.name,
-      ...sourceRangeField(module),
       description: module.description,
       imports: [],
       declarations: moduleDeclarations[index].map(declaration =>
