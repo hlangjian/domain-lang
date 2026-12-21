@@ -140,6 +140,41 @@ function optionalInner(
     : undefined;
 }
 
+function schemaTypeForReference(
+  reference: TypeExpressionIR,
+  analysis: ProjectAnalysis,
+  seenSymbols = new Set<string>()
+): string | undefined {
+  const resolution = analysis.resolvedTypes.get(reference);
+  if (!resolution) return undefined;
+  if (resolution.kind === "builtin") {
+    if (resolution.name === "list") return "array";
+    if (resolution.name === "map") return "object";
+    if (resolution.name === "optional") {
+      return reference.args[0]
+        ? schemaTypeForReference(reference.args[0], analysis, seenSymbols)
+        : undefined;
+    }
+    const scalar = SCALAR_SCHEMAS[resolution.name];
+    return typeof scalar?.type === "string" ? scalar.type : undefined;
+  }
+  const symbol = resolution.symbol;
+  if (seenSymbols.has(symbol.id)) return undefined;
+  seenSymbols.add(symbol.id);
+  switch (symbol.declaration.kind) {
+    case "model":
+    case "error":
+    case "event":
+      return "object";
+    case "enum":
+      return "string";
+    case "typeAlias":
+      return schemaTypeForReference(symbol.declaration.target, analysis, seenSymbols);
+    default:
+      return undefined;
+  }
+}
+
 function schemaForTypeBase(
   reference: TypeExpressionIR,
   analysis: ProjectAnalysis,
@@ -190,14 +225,17 @@ function schemaForType(
   schemaKeys: Map<string, string>
 ): Record<string, unknown> {
   const schema = schemaForTypeBase(reference, analysis, schemaKeys);
-  return reference.metadata ? applyMetadata(schema, reference.metadata) : schema;
+  return reference.metadata
+    ? applyMetadata(schema, reference.metadata, schemaTypeForReference(reference, analysis))
+    : schema;
 }
 
 function constraintsForSchema(
   schema: Record<string, unknown>,
-  constraints: SchemaConstraintsIR
+  constraints: SchemaConstraintsIR,
+  typeHint: string | undefined = undefined
 ): SchemaConstraintsIR {
-  const type = schema.type;
+  const type = typeHint ?? schema.type;
   if (type === "string") {
     const { minLength, maxLength, pattern } = constraints;
     return {
@@ -234,12 +272,16 @@ function constraintsForSchema(
   if (type !== undefined) {
     return {};
   }
+  if (typeof schema.$ref === "string") {
+    return {};
+  }
   return constraints;
 }
 
 function applyMetadata(
   schema: Record<string, unknown>,
-  metadata: MetadataIR
+  metadata: MetadataIR,
+  typeHint?: string
 ): Record<string, unknown> {
   const result: Record<string, unknown> = { ...schema };
   if (metadata.description !== undefined) {
@@ -255,7 +297,7 @@ function applyMetadata(
     result.default = metadata.default;
   }
   if (metadata.constraints) {
-    Object.assign(result, constraintsForSchema(result, metadata.constraints));
+    Object.assign(result, constraintsForSchema(result, metadata.constraints, typeHint));
   }
   return result;
 }
@@ -334,9 +376,11 @@ function objectSchema(
   const required: string[] = [];
   for (const field of declaration.fields) {
     const inner = optionalInner(field.type, analysis);
+    const fieldType = inner ?? field.type;
     properties[field.name] = applyMetadata(
-      schemaForType(inner ?? field.type, analysis, schemaKeys),
-      field
+      schemaForType(fieldType, analysis, schemaKeys),
+      field,
+      schemaTypeForReference(fieldType, analysis)
     );
     if (!inner) {
       required.push(field.name);
@@ -390,7 +434,8 @@ function symbolSchema(
     case "typeAlias":
       return applyMetadata(
         schemaForType(declaration.target, analysis, schemaKeys),
-        declaration
+        declaration,
+        schemaTypeForReference(declaration.target, analysis)
       );
   }
 }
@@ -415,7 +460,11 @@ function buildHeaders(
   for (const header of headers) {
     const value: Record<string, unknown> = {
       required: header.required,
-      schema: applyMetadata(schemaForType(header.type, analysis, schemaKeys), header),
+      schema: applyMetadata(
+        schemaForType(header.type, analysis, schemaKeys),
+        header,
+        schemaTypeForReference(header.type, analysis)
+      ),
     };
     if (header.description) {
       value.description = header.description;
@@ -584,7 +633,8 @@ function buildOperation(
       required: true,
       schema: applyMetadata(
         buildParameterSchema(parameter.type, analysis, schemaKeys),
-        parameter
+        parameter,
+        schemaTypeForReference(parameter.type, analysis)
       ),
     };
     if (parameter.description !== undefined) {
@@ -599,7 +649,8 @@ function buildOperation(
       required: parameter.required,
       schema: applyMetadata(
         buildParameterSchema(parameter.type, analysis, schemaKeys),
-        parameter
+        parameter,
+        schemaTypeForReference(parameter.type, analysis)
       ),
     };
     if (parameter.description !== undefined) {
@@ -618,7 +669,11 @@ function buildOperation(
       name: header.name,
       in: "header",
       required: header.required,
-      schema: applyMetadata(schemaForType(header.type, analysis, schemaKeys), header),
+      schema: applyMetadata(
+        schemaForType(header.type, analysis, schemaKeys),
+        header,
+        schemaTypeForReference(header.type, analysis)
+      ),
     };
     if (header.description) {
       parameter.description = header.description;
@@ -630,7 +685,11 @@ function buildOperation(
       name: cookie.name,
       in: "cookie",
       required: cookie.required,
-      schema: applyMetadata(schemaForType(cookie.type, analysis, schemaKeys), cookie),
+      schema: applyMetadata(
+        schemaForType(cookie.type, analysis, schemaKeys),
+        cookie,
+        schemaTypeForReference(cookie.type, analysis)
+      ),
     };
     if (cookie.description) {
       parameter.description = cookie.description;

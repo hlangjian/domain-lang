@@ -61,7 +61,9 @@ name `domain-lang` and resolve `dist` types. `test` depends on
   object identity, and always rejects different objects with the same
   module-level name. An undeclared object reachable from multiple modules is
   an ownership error independent of boundary order; explicit declaration
-  establishes ownership. Boundary export lists are not discovery roots.
+  establishes ownership. This includes sharing one `optional` / `list` / `map`
+  / `lazy` wrapper object across modules; visited state is per module and
+  ownership is object identity. Boundary export lists are not discovery roots.
   It never merges declarations by structural equality.
 - `endpoint(path, options)` is path-first. `PathParameterNames<Path>` infers the
   exact `request.path` keys from a string-literal path; runtime checks remain for
@@ -75,7 +77,9 @@ name `domain-lang` and resolve `dist` types. `test` depends on
 - `request.contentType` and `request.body` must be given together.
 - endpoints are attached to modules; `api` may reference endpoints across
   modules inside its own boundary, but cross-boundary endpoint references are
-  rejected by `defineProgram` and diagnosed as `DSL6018` by the analyzer.
+  rejected by `defineProgram` and diagnosed as `DSL6018` by the analyzer. One
+  endpoint object may be listed in exactly one module; duplicate endpoint
+  ownership is rejected instead of last-wins.
 - Boundary owns its modules and exports: `defineBoundary({ name, modules,
   exportedEvents, exportedApis })`; `defineModule` has no `boundary` field and
   `defineProgram(boundaries)` is the only top-level program input. `event(...)` has no `public` flag; models also have no
@@ -105,7 +109,8 @@ name `domain-lang` and resolve `dist` types. `test` depends on
   `body: optional(...)`, `1XX`…`5XX` response ranges, and streaming
   `itemSchema` (SSE uses a `data` contentMediaType/contentSchema envelope).
   Numeric constraints on string-wire `long`/`decimal` stay IR-only and are not
-  emitted as non-applicable numeric JSON Schema keywords.
+  emitted as non-applicable numeric JSON Schema keywords. Resolve alias `$ref`
+  targets through alias chains before deciding which constraints apply.
 - Shared diagnostics codes retain their `DSL*` prefix for compatibility.
 - Keep semantic rules shared by full and incremental analysis.
 

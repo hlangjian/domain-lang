@@ -73,7 +73,10 @@ D types; the built-in TS/OpenAPI generators are reference implementations.
   fields.
 - Only constraints applicable to the generated schema type are emitted:
   numeric constraints on string-wire `long`/`decimal` stay in IR instead of
-  becoming meaningless JSON Schema keywords on strings.
+  becoming meaningless JSON Schema keywords on strings. For `$ref` fields the
+  generator resolves the target through alias chains before filtering, so
+  string-wire aliases drop numeric constraints while numeric `int` aliases keep
+  them.
 
 ### Streaming media types
 

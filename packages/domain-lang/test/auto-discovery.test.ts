@@ -8,6 +8,9 @@ import {
   endpoint,
   event,
   generateTypeScript,
+  lazy,
+  list,
+  map,
   model,
   optional,
   scalar,
@@ -149,6 +152,33 @@ describe("root-driven declaration discovery", () => {
           .declarations.map(declaration => declaration.name)
       ).toEqual(["BetaUse"]);
       expect(analyzeProgram(program).diagnostics).toEqual([]);
+    }
+  });
+
+  it("rejects an undeclared shared declaration reached through shared structural wrappers", () => {
+    const wrapperCases: [string, (schema: any) => any][] = [
+      ["optional", schema => optional(schema)],
+      ["list", schema => list(schema)],
+      ["map", schema => map(scalar("string"), schema)],
+      ["lazy", schema => lazy(() => schema)],
+    ];
+    for (const [label, wrap] of wrapperCases) {
+      const SharedPayload = model(`SharedPayload${label}`, { note: scalar("string") });
+      const SharedRef = wrap(SharedPayload);
+      const AEnvelope = model(`AEnvelope${label}`, { shared: SharedRef });
+      const BEnvelope = model(`BEnvelope${label}`, { shared: SharedRef });
+      const a = defineModule({ name: `alpha_${label}`, declarations: [AEnvelope] });
+      const b = defineModule({ name: `beta_${label}`, declarations: [BEnvelope] });
+      const A = defineBoundary({ name: `alpha_${label}`, modules: [a] });
+      const B = defineBoundary({ name: `beta_${label}`, modules: [b] });
+      for (const boundaries of [
+        [A, B],
+        [B, A],
+      ]) {
+        expect(() => defineProgram(boundaries)).toThrow(
+          new RegExp(`declaration 'SharedPayload${label}' is reachable from multiple modules`)
+        );
+      }
     }
   });
 });

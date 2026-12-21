@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { validate } from "@scalar/openapi-parser";
 import {
+  alias,
   analyzeProgram,
   api,
   defineBoundary,
@@ -10,6 +11,7 @@ import {
   generateOpenApi32,
   generateTypeScript,
   model,
+  optional,
   scalar,
   type Infer,
 } from "../src/index.js";
@@ -82,6 +84,57 @@ describe("long scalar wire representation", () => {
     expect(ledgerSchema.properties.amount).not.toHaveProperty("minimum");
     expect(ledgerSchema.properties.amount).not.toHaveProperty("multipleOf");
     expect(ledgerSchema.properties.quantity).toMatchObject({ minimum: 0 });
+    expect((await validate(generated.document)).valid).toBe(true);
+  });
+
+  it("filters optional alias $ref constraints by the resolved target type", async () => {
+    const Amount = alias("Amount", scalar("long"));
+    const Quantity = alias("Quantity", scalar("int"));
+    const Label = alias("Label", scalar("string"));
+    const Ledger = model("AliasedLedger", {
+      amount: optional(Amount, { constraints: { minimum: 0 } }),
+      quantity: optional(Quantity, { constraints: { minimum: 0 } }),
+      label: optional(Label, { constraints: { minLength: 1 } }),
+    });
+    const getLedger = endpoint("/aliased-ledger", {
+      name: "getAliasedLedger",
+      method: "GET",
+      responses: {
+        Ok: {
+          statusCode: 200,
+          contentType: "application/json",
+          body: Ledger,
+        },
+      },
+    });
+    const LedgerApi = api({ name: "AliasedLedgerApi", endpoints: [getLedger] });
+    const ledger = defineModule({
+      name: "aliased_ledger",
+      declarations: [Ledger],
+      endpoints: [getLedger],
+      apis: [LedgerApi],
+    });
+    const analysis = analyzeProgram(
+      defineProgram([
+        defineBoundary({
+          name: "demo",
+          modules: [ledger],
+          exportedApis: [LedgerApi],
+        }),
+      ])
+    );
+    expect(analysis.diagnostics).toEqual([]);
+    const [generated] = generateOpenApi32(analysis);
+    const properties = (generated.document.components.schemas.AliasedLedger as any).properties;
+    expect(properties.amount).toEqual({ $ref: "#/components/schemas/Amount" });
+    expect(properties.quantity).toEqual({
+      $ref: "#/components/schemas/Quantity",
+      minimum: 0,
+    });
+    expect(properties.label).toEqual({
+      $ref: "#/components/schemas/Label",
+      minLength: 1,
+    });
     expect((await validate(generated.document)).valid).toBe(true);
   });
 });

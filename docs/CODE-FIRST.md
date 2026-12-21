@@ -110,15 +110,17 @@ Identity is object identity, never structural equality:
 - an undeclared object reachable from multiple modules is an ownership error
   regardless of boundary order; declare one canonical object explicitly in one
   module (or reorder cannot fix it)
+- the same rule applies through shared `optional` / `list` / `map` / `lazy`
+  wrapper objects; visited state is per module, not shared across modules
 - `declarations` may be omitted for modules whose declarations are reachable
   from endpoints; a module with no roots produces no declarations
 - boundary `exportedEvents` / `exportedApis` are validation and exposure lists,
   not discovery roots; an exported event must be explicit or reachable from a
   module root first (otherwise `defineProgram` reports it as not declared)
 
-There is no hidden global registry: traversal uses local sets inside each
-`defineProgram` call. Recursive `lazy` schemas terminate because objects are
-visited once.
+There is no hidden global registry: traversal uses per-module visited sets
+inside each `defineProgram` call, plus an object-identity ownership map.
+Recursive `lazy` schemas terminate because objects are visited once per module.
 
 ## Metadata and constraints
 
@@ -232,6 +234,8 @@ Builder rules:
 - response keys (e.g. `Ok`) are branch names
 - endpoints can live in other modules of the same boundary; cross-boundary
   endpoint references are rejected by `defineProgram` and `analyzeProgram`
+- an endpoint object must be listed by exactly one module; listing the same
+  endpoint in multiple modules is an order-independent ownership error
 - API endpoint refs use direct `targetId`
 - whole-program diagnostics come from `analyzeProgram`
 - generators are pure functions returning files; they do not write to disk

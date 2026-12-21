@@ -1156,6 +1156,14 @@ export function defineProgram(boundaries: readonly BoundaryBuilder[]): DomainPro
   const endpointOwners = new Map<EndpointBuilder, number>();
   moduleEntries.forEach((entry, moduleIndex) => {
     for (const endpointBuilder of entry.module.endpoints ?? []) {
+      const previousOwner = endpointOwners.get(endpointBuilder);
+      if (previousOwner !== undefined && previousOwner !== moduleIndex) {
+        const previousPath = modulePaths[previousOwner].replace(/\.domain$/, "");
+        const currentPath = modulePaths[moduleIndex].replace(/\.domain$/, "");
+        throw new TypeError(
+          `defineProgram: endpoint '${endpointBuilder.name}' is listed in multiple modules ('${previousPath}' and '${currentPath}'); an endpoint must belong to one module`
+        );
+      }
       endpointOwners.set(endpointBuilder, moduleIndex);
     }
   });
@@ -1177,13 +1185,15 @@ export function defineProgram(boundaries: readonly BoundaryBuilder[]): DomainPro
   // Walk reachable declaration objects. Object identity is the source of
   // truth; names are checked for collisions after discovery.
   const discoveredOwners = new Map<DeclarationBuilder, number>();
-  const expanded = new Set<Schema<any>>();
+  const visitedByModule = moduleEntries.map(() => new Set<Schema<any>>());
   const visit = (schema: Schema<any>, moduleIndex: number): void => {
+    const visited = visitedByModule[moduleIndex];
+    if (visited.has(schema)) return;
+    visited.add(schema);
     if (isDeclarationBuilder(schema)) {
       const explicitOwner = explicitOwners.get(schema);
       if (explicitOwner !== undefined) {
-        if (explicitOwner !== moduleIndex || expanded.has(schema)) return;
-        expanded.add(schema);
+        if (explicitOwner !== moduleIndex) return;
         for (const child of schemaChildren(schema)) visit(child, moduleIndex);
         return;
       }
@@ -1196,17 +1206,13 @@ export function defineProgram(boundaries: readonly BoundaryBuilder[]): DomainPro
             `defineProgram: declaration '${schema.name}' is reachable from multiple modules ('${ownerPath}' and '${currentPath}'); declare it explicitly in one module`
           );
         }
-        if (expanded.has(schema)) return;
       } else {
         discoveredOwners.set(schema, moduleIndex);
         moduleDeclarations[moduleIndex].push(schema);
       }
-      expanded.add(schema);
       for (const child of schemaChildren(schema)) visit(child, moduleIndex);
       return;
     }
-    if (expanded.has(schema)) return;
-    expanded.add(schema);
     for (const child of schemaChildren(schema)) visit(child, moduleIndex);
   };
 
