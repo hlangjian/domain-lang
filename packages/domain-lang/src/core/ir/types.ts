@@ -11,6 +11,8 @@ export interface TextPosition {
 }
 
 export interface SourceRange {
+  /** Original source file (set by compiler instrumentation; logical module otherwise). */
+  readonly file?: string;
   readonly start: TextPosition;
   readonly end: TextPosition;
 }

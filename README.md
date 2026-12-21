@@ -57,6 +57,7 @@ import {
 - HTTP contracts support cookie parameters, optional request bodies, `1XX`–`5XX`
   status ranges and streaming `itemSchema` (including SSE envelopes)
 - Architecture report generation (`architecture.json` + `architecture.md`) for boundary/domain review
+- Experimental `domain-lang/vite` plugin that injects original TS source ranges into builder diagnostics
 - Boundary declares `exportedEvents` and `exportedApis`; diagnostics use logical module paths without fake `.domain` file locations
 - Boundaries own their modules; `defineProgram(boundaries)` takes the boundary list as its only program input
 - Root-driven declaration auto-discovery: inline union payloads and endpoint-reachable types are collected by object identity, with duplicate-name and ambiguous cross-module ownership errors
@@ -147,7 +148,9 @@ See [docs/CODE-FIRST.md](docs/CODE-FIRST.md) for the builder/API guide and
 [docs/OPENAPI-3.2-EXPERIMENT.md](docs/OPENAPI-3.2-EXPERIMENT.md) for the OpenAPI
 generator mapping and known gaps. See
 [docs/ARCHITECTURE-REPORT.md](docs/ARCHITECTURE-REPORT.md) for the architecture
-report schema and signals.
+report schema and signals. See
+[docs/VITE-SOURCE-RANGES.md](docs/VITE-SOURCE-RANGES.md) for the experimental
+Vite source-range plugin.
 
 ## Examples
 
