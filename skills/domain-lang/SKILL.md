@@ -60,6 +60,16 @@ name `domain-lang` and resolve `dist` types. `test` depends on
 - `request.contentType` and `request.body` must be given together.
 - endpoints are attached to modules; `api` references endpoint builder objects
   and can span modules.
+- A boundary's public surface is `public event` closure plus types reachable
+  from API request/response signatures. Do not add a `public` flag to models.
+- `withMetadata` preserves `Infer`, carries field metadata into IR and lets the
+  built-in OpenAPI generator emit JSON Schema keywords. Declarations and
+  endpoint/API options accept contract metadata; `annotations` is the escape
+  hatch for user generators.
+- Builder construction checks locally decidable duplicates and metadata/security
+  misuse. Whole-program semantics stay in `analyzeProgram`.
+- `SpikeDiagnostic.module` is a logical module path (for example `shop/models`),
+  not a filesystem path; never show `.domain` as a file location.
 - `generateTypeScript` / `generateOpenApi32` are pure functions returning files;
   the CLI only adds file writing.
 - `generateOpenApi32` throws for shapes it cannot faithfully map (same-status
@@ -79,10 +89,11 @@ name `domain-lang` and resolve `dist` types. `test` depends on
 
 ## Current limitations / backlog
 
-- Runtime validation/Zod adapter and example/default/schema constraints not done.
-- OpenAPI: streaming (`itemSchema` via content-type), security primitives
-  (openid-connect, api-key), cookie params, response-description removal,
-  `long`/map-key refinements, deprecated metadata remain not implemented.
+- Runtime validation / Zod generation is consumer-generator responsibility; core
+  preserves metadata/constraints in IR.
+- OpenAPI: streaming (`itemSchema` via content-type), cookie params,
+  response-description removal, `long`/map-key refinements remain not
+  implemented.
 
 ## Releases
 

@@ -15,6 +15,9 @@ import type {
   EndpointResponseIR,
   HeaderFieldIR,
   ModelDeclarationIR,
+  MetadataIR,
+  SecurityRequirementIR,
+  SecuritySchemeIR,
   TypeDeclarationIR,
   TypeExpressionIR,
 } from "../ir/types.js";
@@ -33,8 +36,10 @@ export interface OpenApi32Document {
     readonly description?: string;
   };
   readonly paths: Record<string, Record<string, unknown>>;
+  readonly security?: readonly Record<string, readonly string[]>[];
   readonly components: {
     readonly schemas: Record<string, unknown>;
+    readonly securitySchemes?: Record<string, unknown>;
   };
 }
 
@@ -176,11 +181,81 @@ function schemaForType(
   );
 }
 
-function withDescription(
+function applyMetadata(
   schema: Record<string, unknown>,
-  description: string | undefined
+  metadata: MetadataIR
 ): Record<string, unknown> {
-  return description ? { ...schema, description } : schema;
+  const result: Record<string, unknown> = { ...schema };
+  if (metadata.description !== undefined) {
+    result.description = metadata.description;
+  }
+  if (metadata.deprecated !== undefined) {
+    result.deprecated = metadata.deprecated;
+  }
+  if (metadata.examples !== undefined) {
+    result.examples = [...metadata.examples];
+  }
+  if (metadata.default !== undefined) {
+    result.default = metadata.default;
+  }
+  if (metadata.constraints) {
+    Object.assign(result, metadata.constraints);
+  }
+  return result;
+}
+
+function toOpenApiSecurity(
+  requirements: readonly SecurityRequirementIR[]
+): Record<string, readonly string[]>[] {
+  return requirements.map(requirement => ({ ...requirement.schemes }));
+}
+
+function buildSecuritySchemes(
+  schemes: readonly SecuritySchemeIR[] | undefined
+): Record<string, unknown> | undefined {
+  if (!schemes || schemes.length === 0) {
+    return undefined;
+  }
+  const result: Record<string, unknown> = {};
+  for (const scheme of schemes) {
+    if (scheme.kind === "apiKey") {
+      result[scheme.name] = {
+        type: "apiKey",
+        in: scheme.in,
+        name: scheme.parameterName,
+        ...(scheme.description !== undefined ? { description: scheme.description } : {}),
+      };
+    } else {
+      result[scheme.name] = {
+        type: "openIdConnect",
+        openIdConnectUrl: scheme.openIdConnectUrl,
+        ...(scheme.description !== undefined ? { description: scheme.description } : {}),
+      };
+    }
+  }
+  return result;
+}
+
+function validateSecurityRequirementReferences(
+  api: ApiIR,
+  endpoints: readonly EndpointInfo[]
+): void {
+  const declared = new Set((api.securitySchemes ?? []).map(scheme => scheme.name));
+  const check = (requirements: readonly SecurityRequirementIR[], owner: string): void => {
+    for (const requirement of requirements) {
+      for (const name of Object.keys(requirement.schemes)) {
+        if (!declared.has(name)) {
+          throw new OpenApi32GenerationError(
+            `Cannot generate OpenAPI: ${owner} references undeclared security scheme '${name}'`
+          );
+        }
+      }
+    }
+  };
+  check(api.security ?? [], `api '${api.name}'`);
+  for (const endpoint of endpoints) {
+    check(endpoint.declaration.security ?? [], `endpoint '${endpoint.name}'`);
+  }
 }
 
 function objectSchema(
@@ -192,9 +267,9 @@ function objectSchema(
   const required: string[] = [];
   for (const field of declaration.fields) {
     const inner = optionalInner(field.type, analysis);
-    properties[field.name] = withDescription(
+    properties[field.name] = applyMetadata(
       schemaForType(inner ?? field.type, analysis, schemaKeys),
-      field.description
+      field
     );
     if (!inner) {
       required.push(field.name);
@@ -204,7 +279,7 @@ function objectSchema(
   if (required.length > 0) {
     schema.required = required;
   }
-  return withDescription(schema, declaration.description);
+  return applyMetadata(schema, declaration);
 }
 
 function symbolSchema(
@@ -223,7 +298,7 @@ function symbolSchema(
         type: "string",
         enum: declaration.members.map(member => member.name),
       };
-      return withDescription(schema, declaration.description);
+      return applyMetadata(schema, declaration);
     }
     case "union": {
       const branches = declaration.variants.map(variant => {
@@ -241,14 +316,14 @@ function symbolSchema(
           required,
           additionalProperties: false,
         };
-        return withDescription(branch, variant.description);
+        return applyMetadata(branch, variant);
       });
-      return withDescription({ oneOf: branches }, declaration.description);
+      return applyMetadata({ oneOf: branches }, declaration);
     }
     case "typeAlias":
-      return withDescription(
+      return applyMetadata(
         schemaForType(declaration.target, analysis, schemaKeys),
-        declaration.description
+        declaration
       );
   }
 }
@@ -273,7 +348,7 @@ function buildHeaders(
   for (const header of headers) {
     const value: Record<string, unknown> = {
       required: header.required,
-      schema: schemaForType(header.type, analysis, schemaKeys),
+      schema: applyMetadata(schemaForType(header.type, analysis, schemaKeys), header),
     };
     if (header.description) {
       value.description = header.description;
@@ -381,20 +456,34 @@ function buildOperation(
 ): Record<string, unknown> {
   const parameters: Record<string, unknown>[] = [];
   for (const parameter of endpoint.request.path) {
-    parameters.push({
+    const value: Record<string, unknown> = {
       name: parameter.name,
       in: "path",
       required: true,
-      schema: buildParameterSchema(parameter.type, analysis, schemaKeys),
-    });
+      schema: applyMetadata(
+        buildParameterSchema(parameter.type, analysis, schemaKeys),
+        parameter
+      ),
+    };
+    if (parameter.description !== undefined) {
+      value.description = parameter.description;
+    }
+    parameters.push(value);
   }
   for (const parameter of endpoint.request.query) {
-    parameters.push({
+    const value: Record<string, unknown> = {
       name: parameter.name,
       in: "query",
       required: parameter.required,
-      schema: buildParameterSchema(parameter.type, analysis, schemaKeys),
-    });
+      schema: applyMetadata(
+        buildParameterSchema(parameter.type, analysis, schemaKeys),
+        parameter
+      ),
+    };
+    if (parameter.description !== undefined) {
+      value.description = parameter.description;
+    }
+    parameters.push(value);
   }
   for (const header of endpoint.request.headers) {
     const lower = header.name.toLowerCase();
@@ -407,16 +496,30 @@ function buildOperation(
       name: header.name,
       in: "header",
       required: header.required,
-      schema: schemaForType(header.type, analysis, schemaKeys),
+      schema: applyMetadata(schemaForType(header.type, analysis, schemaKeys), header),
     };
     if (header.description) {
       parameter.description = header.description;
     }
     parameters.push(parameter);
   }
-  const operation: Record<string, unknown> = { operationId };
+  const operation: Record<string, unknown> = {
+    operationId: endpoint.operationId ?? operationId,
+  };
+  if (endpoint.summary !== undefined) {
+    operation.summary = endpoint.summary;
+  }
   if (endpoint.description) {
     operation.description = endpoint.description;
+  }
+  if (endpoint.deprecated !== undefined) {
+    operation.deprecated = endpoint.deprecated;
+  }
+  if (endpoint.tags !== undefined) {
+    operation.tags = [...endpoint.tags];
+  }
+  if (endpoint.security !== undefined) {
+    operation.security = toOpenApiSecurity(endpoint.security);
   }
   if (parameters.length > 0) {
     operation.parameters = parameters;
@@ -456,6 +559,7 @@ function generateDocumentForApi(
     }
     endpoints.push(endpoint);
   }
+  validateSecurityRequirementReferences(api, endpoints);
   const symbols = collectReachableSymbols(analysis, endpoints);
   const schemaKeys = buildSchemaKeys(symbols);
   const schemas: Record<string, unknown> = {};
@@ -489,11 +593,18 @@ function generateDocumentForApi(
     version: options.apiVersion ?? "0.1.0",
     ...(api.description ? { description: api.description } : {}),
   };
+  const securitySchemes = buildSecuritySchemes(api.securitySchemes);
   return {
     openapi: "3.2.0",
     info,
     paths,
-    components: { schemas },
+    ...(api.security !== undefined
+      ? { security: toOpenApiSecurity(api.security) }
+      : {}),
+    components: {
+      schemas,
+      ...(securitySchemes ? { securitySchemes } : {}),
+    },
   };
 }
 

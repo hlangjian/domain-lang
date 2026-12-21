@@ -1,6 +1,7 @@
 import {
   symbolId,
   type ApiIR,
+  type ApiKeySecuritySchemeIR,
   type DeclarationIR,
   type DomainModuleIR,
   type DomainProgramIR,
@@ -11,10 +12,15 @@ import {
   type FieldIR,
   type HeaderFieldIR,
   type HttpMethod,
+  type MetadataIR,
+  type OpenIdConnectSecuritySchemeIR,
   type OperationIR,
   type ParameterIR,
   type PathParameterIR,
   type QueryParameterIR,
+  type SchemaConstraintsIR,
+  type SecurityRequirementIR,
+  type SecuritySchemeIR,
   type TypeExpressionIR,
   type TypeReferenceContext,
   type UnionVariantIR,
@@ -29,6 +35,136 @@ export interface Schema<Output = unknown> {
 }
 
 export type Infer<S> = S extends Schema<infer Output> ? Output : never;
+
+export type SchemaConstraints = SchemaConstraintsIR;
+
+/**
+ * Generator-neutral metadata accepted by builders. `examples` and `default`
+ * are typed against the wrapped schema by `withMetadata`.
+ */
+export interface SchemaMetadata<Output = unknown> {
+  readonly description?: string;
+  readonly deprecated?: boolean;
+  readonly examples?: readonly Output[];
+  readonly default?: Output;
+  readonly constraints?: SchemaConstraints;
+  readonly annotations?: Readonly<Record<string, unknown>>;
+}
+
+export type DeclarationOptions = SchemaMetadata<unknown>;
+
+export type MetadataSchema<S extends Schema<any>> = S & {
+  readonly metadata: SchemaMetadata<Infer<S>>;
+};
+
+/**
+ * Attach field/parameter metadata without changing the schema's TypeScript
+ * output type. `Infer` of the returned schema is identical to the original.
+ */
+export function withMetadata<S extends Schema<any>>(
+  schema: S,
+  metadata: SchemaMetadata<Infer<S>>
+): MetadataSchema<S> {
+  const normalized = normalizeMetadata(metadata);
+  return { ...schema, metadata: normalized as SchemaMetadata<Infer<S>> };
+}
+
+function validateConstraints(constraints: SchemaConstraints): void {
+  const numeric = [
+    "minLength",
+    "maxLength",
+    "minimum",
+    "maximum",
+    "exclusiveMinimum",
+    "exclusiveMaximum",
+    "multipleOf",
+    "minItems",
+    "maxItems",
+    "minProperties",
+    "maxProperties",
+  ] as const;
+  for (const key of numeric) {
+    const value = constraints[key];
+    if (value !== undefined && (typeof value !== "number" || !Number.isFinite(value))) {
+      throw new TypeError(`withMetadata: constraint '${key}' must be a finite number`);
+    }
+  }
+  const integerKeys = [
+    "minLength",
+    "maxLength",
+    "minItems",
+    "maxItems",
+    "minProperties",
+    "maxProperties",
+  ] as const;
+  for (const key of integerKeys) {
+    const value = constraints[key];
+    if (value !== undefined && (!Number.isInteger(value) || value < 0)) {
+      throw new TypeError(`withMetadata: constraint '${key}' must be a non-negative integer`);
+    }
+  }
+  if (constraints.multipleOf !== undefined && constraints.multipleOf <= 0) {
+    throw new TypeError("withMetadata: constraint 'multipleOf' must be greater than zero");
+  }
+  if (constraints.pattern !== undefined) {
+    if (typeof constraints.pattern !== "string") {
+      throw new TypeError("withMetadata: constraint 'pattern' must be a string");
+    }
+    try {
+      new RegExp(constraints.pattern);
+    } catch {
+      throw new TypeError(`withMetadata: constraint 'pattern' is not a valid regular expression`);
+    }
+  }
+  if (constraints.uniqueItems !== undefined && typeof constraints.uniqueItems !== "boolean") {
+    throw new TypeError("withMetadata: constraint 'uniqueItems' must be a boolean");
+  }
+  const allowed = new Set<string>([
+    ...numeric,
+    "pattern",
+    "uniqueItems",
+  ]);
+  for (const key of Object.keys(constraints)) {
+    if (!allowed.has(key)) {
+      throw new TypeError(`withMetadata: unsupported constraint '${key}'`);
+    }
+  }
+}
+
+function normalizeMetadata<Output>(metadata: SchemaMetadata<Output>): MetadataIR {
+  if (metadata.description !== undefined && typeof metadata.description !== "string") {
+    throw new TypeError("withMetadata: 'description' must be a string");
+  }
+  if (metadata.deprecated !== undefined && typeof metadata.deprecated !== "boolean") {
+    throw new TypeError("withMetadata: 'deprecated' must be a boolean");
+  }
+  if (metadata.examples !== undefined && !Array.isArray(metadata.examples)) {
+    throw new TypeError("withMetadata: 'examples' must be an array");
+  }
+  if (metadata.constraints !== undefined) {
+    validateConstraints(metadata.constraints);
+  }
+  if (
+    metadata.annotations !== undefined &&
+    (metadata.annotations === null ||
+      typeof metadata.annotations !== "object" ||
+      Array.isArray(metadata.annotations))
+  ) {
+    throw new TypeError("withMetadata: 'annotations' must be an object");
+  }
+  return {
+    ...(metadata.description !== undefined ? { description: metadata.description } : {}),
+    ...(metadata.deprecated !== undefined ? { deprecated: metadata.deprecated } : {}),
+    ...(metadata.examples !== undefined ? { examples: [...metadata.examples] } : {}),
+    ...(metadata.default !== undefined ? { default: metadata.default } : {}),
+    ...(metadata.constraints !== undefined
+      ? { constraints: { ...metadata.constraints } }
+      : {}),
+    ...(metadata.annotations !== undefined
+      ? { annotations: { ...metadata.annotations } }
+      : {}),
+  };
+}
 
 type Simplify<T> = { [K in keyof T]: T[K] };
 
@@ -74,16 +210,11 @@ export function scalar<const Name extends BuiltinScalarName>(name: Name): Scalar
   return { kind: "scalar", name, scalar: name };
 }
 
-export interface DeclarationOptions {
-  readonly description?: string;
-}
-
 export interface TypeAliasSchema<Name extends string, Target extends Schema<any>>
-  extends Schema<Infer<Target>> {
+  extends Schema<Infer<Target>>, SchemaMetadata {
   readonly kind: "typeAlias";
   readonly name: Name;
   readonly target: Target;
-  readonly description?: string;
 }
 
 export function typeAlias<
@@ -94,7 +225,7 @@ export function typeAlias<
   target: Target,
   options: DeclarationOptions = {}
 ): TypeAliasSchema<Name, Target> {
-  return { kind: "typeAlias", name, target, description: options.description };
+  return { kind: "typeAlias", name, target, ...normalizeMetadata(options) };
 }
 
 export interface OptionalSchema<T extends Schema<any>>
@@ -158,11 +289,10 @@ export type ModelInfer<F extends FieldMap> = Simplify<
 >;
 
 export interface ModelSchema<Name extends string, F extends FieldMap>
-  extends Schema<ModelInfer<F>> {
+  extends Schema<ModelInfer<F>>, SchemaMetadata {
   readonly kind: "model";
   readonly name: Name;
   readonly fields: F;
-  readonly description?: string;
 }
 
 export function model<const Name extends string, const F extends FieldMap>(
@@ -170,15 +300,14 @@ export function model<const Name extends string, const F extends FieldMap>(
   fields: F,
   options: DeclarationOptions = {}
 ): ModelSchema<Name, F> {
-  return { kind: "model", name, fields, description: options.description };
+  return { kind: "model", name, fields, ...normalizeMetadata(options) };
 }
 
 export interface ErrorSchema<Name extends string, F extends FieldMap>
-  extends Schema<ModelInfer<F>> {
+  extends Schema<ModelInfer<F>>, SchemaMetadata {
   readonly kind: "error";
   readonly name: Name;
   readonly fields: F;
-  readonly description?: string;
 }
 
 export function error<const Name extends string, const F extends FieldMap>(
@@ -186,7 +315,7 @@ export function error<const Name extends string, const F extends FieldMap>(
   fields: F,
   options: DeclarationOptions = {}
 ): ErrorSchema<Name, F> {
-  return { kind: "error", name, fields, description: options.description };
+  return { kind: "error", name, fields, ...normalizeMetadata(options) };
 }
 
 export interface EventOptions extends DeclarationOptions {
@@ -194,12 +323,11 @@ export interface EventOptions extends DeclarationOptions {
 }
 
 export interface EventSchema<Name extends string, F extends FieldMap>
-  extends Schema<ModelInfer<F>> {
+  extends Schema<ModelInfer<F>>, SchemaMetadata {
   readonly kind: "event";
   readonly name: Name;
   readonly fields: F;
   readonly isPublic: boolean;
-  readonly description?: string;
 }
 
 export function event<const Name extends string, const F extends FieldMap>(
@@ -212,11 +340,11 @@ export function event<const Name extends string, const F extends FieldMap>(
     name,
     fields,
     isPublic: options.public === true,
-    description: options.description,
+    ...normalizeMetadata(options),
   };
 }
 
-export type EnumMember = string | { readonly name: string; readonly description?: string };
+export type EnumMember = string | ({ readonly name: string } & SchemaMetadata);
 
 type EnumMemberName<M extends EnumMember> = M extends string
   ? M
@@ -225,11 +353,10 @@ type EnumMemberName<M extends EnumMember> = M extends string
     : never;
 
 export interface EnumSchema<Name extends string, Members extends readonly EnumMember[]>
-  extends Schema<EnumMemberName<Members[number]>> {
+  extends Schema<EnumMemberName<Members[number]>>, SchemaMetadata {
   readonly kind: "enum";
   readonly name: Name;
   readonly members: Members;
-  readonly description?: string;
 }
 
 export function enumeration<
@@ -240,17 +367,15 @@ export function enumeration<
   members: Members,
   options: DeclarationOptions = {}
 ): EnumSchema<Name, Members> {
-  return { kind: "enum", name, members, description: options.description };
+  return { kind: "enum", name, members, ...normalizeMetadata(options) };
 }
 
-export interface VariantOptions {
-  readonly description?: string;
-}
+export interface VariantOptions extends SchemaMetadata {}
 
-export interface VariantSchema<Payload extends Schema<any> | undefined = undefined> {
+export interface VariantSchema<Payload extends Schema<any> | undefined = undefined>
+  extends SchemaMetadata {
   readonly kind: "variant";
   readonly payload: Payload;
-  readonly description?: string;
 }
 
 export function variant(): VariantSchema<undefined>;
@@ -262,7 +387,7 @@ export function variant(
   payload?: Schema<any>,
   options: VariantOptions = {}
 ): VariantSchema<Schema<any> | undefined> {
-  return { kind: "variant", payload, description: options.description };
+  return { kind: "variant", payload, ...normalizeMetadata(options) };
 }
 
 type UnionInfer<V extends Record<string, VariantSchema<any>>> = {
@@ -274,26 +399,24 @@ type UnionInfer<V extends Record<string, VariantSchema<any>>> = {
 }[keyof V];
 
 export interface UnionSchema<Name extends string, V extends Record<string, VariantSchema<any>>>
-  extends Schema<UnionInfer<V>> {
+  extends Schema<UnionInfer<V>>, SchemaMetadata {
   readonly kind: "union";
   readonly name: Name;
   readonly variants: V;
-  readonly description?: string;
 }
 
 export function union<
   const Name extends string,
   const V extends Record<string, VariantSchema<any>>
 >(name: Name, variants: V, options: DeclarationOptions = {}): UnionSchema<Name, V> {
-  return { kind: "union", name, variants, description: options.description };
+  return { kind: "union", name, variants, ...normalizeMetadata(options) };
 }
 
 export interface OperationOptions<
   P extends FieldMap,
   R extends Schema<any>,
   E extends readonly Schema<any>[]
-> {
-  readonly description?: string;
+> extends SchemaMetadata {
   readonly params: P;
   readonly result: R;
   readonly errors?: E;
@@ -303,9 +426,8 @@ export interface OperationSchema<
   P extends FieldMap,
   R extends Schema<any>,
   E extends readonly Schema<any>[]
-> {
+> extends SchemaMetadata {
   readonly kind: "operation";
-  readonly description?: string;
   readonly params: P;
   readonly result: R;
   readonly errors: E;
@@ -320,21 +442,20 @@ export function operation<
 ): OperationSchema<P, R, E> {
   return {
     kind: "operation",
-    description: options.description,
     params: options.params,
     result: options.result,
     errors: options.errors ?? ([] as unknown as E),
+    ...normalizeMetadata(options),
   };
 }
 
 export interface ServiceSchema<
   Name extends string,
   Operations extends Record<string, OperationSchema<FieldMap, Schema<any>, readonly Schema<any>[]>>
-> extends Schema<unknown> {
+> extends Schema<unknown>, SchemaMetadata {
   readonly kind: "service";
   readonly name: Name;
   readonly operations: Operations;
-  readonly description?: string;
 }
 
 export function service<
@@ -344,7 +465,7 @@ export function service<
     OperationSchema<FieldMap, Schema<any>, readonly Schema<any>[]>
   >
 >(name: Name, operations: Operations, options: DeclarationOptions = {}): ServiceSchema<Name, Operations> {
-  return { kind: "service", name, operations, description: options.description };
+  return { kind: "service", name, operations, ...normalizeMetadata(options) };
 }
 
 export interface EndpointRequestOptions {
@@ -358,19 +479,21 @@ export interface EndpointRequestOptions {
   readonly contentType?: string;
 }
 
-export interface EndpointResponseOptions {
+export interface EndpointResponseOptions extends SchemaMetadata {
   readonly statusCode: number;
   readonly contentType?: string;
   readonly headers?: Record<string, Schema<any>>;
   readonly body?: Schema<any>;
-  readonly description?: string;
 }
 
-export interface EndpointOptions {
+export interface EndpointOptions extends SchemaMetadata {
   readonly name: string;
-  readonly description?: string;
   readonly method: HttpMethod;
   readonly path: string;
+  readonly summary?: string;
+  readonly operationId?: string;
+  readonly tags?: readonly string[];
+  readonly security?: readonly SecurityRequirementIR[];
   readonly request?: EndpointRequestOptions;
   readonly responses: Record<string, EndpointResponseOptions>;
 }
@@ -383,9 +506,10 @@ export function endpoint(options: EndpointOptions): EndpointBuilder {
   return { kind: "endpoint", ...options };
 }
 
-export interface ApiOptions {
+export interface ApiOptions extends SchemaMetadata {
   readonly name: string;
-  readonly description?: string;
+  readonly securitySchemes?: readonly SecuritySchemeIR[];
+  readonly security?: readonly SecurityRequirementIR[];
   /** Direct endpoint builder references; endpoints may live in different modules. */
   readonly endpoints: readonly EndpointBuilder[];
 }
@@ -394,7 +518,82 @@ export interface ApiBuilder extends ApiOptions {
   readonly kind: "api";
 }
 
+export interface ApiKeySecurityOptions {
+  readonly name: string;
+  readonly in: "header" | "query" | "cookie";
+  readonly parameterName: string;
+  readonly description?: string;
+}
+
+export function apiKeySecurity(options: ApiKeySecurityOptions): ApiKeySecuritySchemeIR {
+  if (!options.name || !options.parameterName) {
+    throw new TypeError("apiKeySecurity: 'name' and 'parameterName' must be non-empty");
+  }
+  return { kind: "apiKey", ...options };
+}
+
+export interface OpenIdConnectSecurityOptions {
+  readonly name: string;
+  readonly openIdConnectUrl: string;
+  readonly description?: string;
+}
+
+export function openIdConnectSecurity(
+  options: OpenIdConnectSecurityOptions
+): OpenIdConnectSecuritySchemeIR {
+  if (!options.name || !options.openIdConnectUrl) {
+    throw new TypeError(
+      "openIdConnectSecurity: 'name' and 'openIdConnectUrl' must be non-empty"
+    );
+  }
+  return { kind: "openIdConnect", ...options };
+}
+
+export function securityRequirement(
+  schemes: Readonly<Record<string, readonly string[]>>
+): SecurityRequirementIR {
+  return { schemes: { ...schemes } };
+}
+
+function validateSecurityRequirements(
+  requirements: readonly SecurityRequirementIR[],
+  schemeNames: ReadonlySet<string>,
+  owner: string
+): void {
+  for (const requirement of requirements) {
+    for (const [name, scopes] of Object.entries(requirement.schemes)) {
+      if (!schemeNames.has(name)) {
+        throw new TypeError(
+          `${owner}: security requirement references undeclared scheme '${name}'`
+        );
+      }
+      if (!Array.isArray(scopes) || scopes.some(scope => typeof scope !== "string")) {
+        throw new TypeError(`${owner}: security requirement '${name}' scopes must be strings`);
+      }
+    }
+  }
+}
+
 export function api(options: ApiOptions): ApiBuilder {
+  const schemes = options.securitySchemes ?? [];
+  const schemeNames = new Set<string>();
+  for (const scheme of schemes) {
+    if (!scheme.name) {
+      throw new TypeError("api: security scheme names must be non-empty");
+    }
+    if (schemeNames.has(scheme.name)) {
+      throw new TypeError(`api '${options.name}': duplicate security scheme '${scheme.name}'`);
+    }
+    schemeNames.add(scheme.name);
+  }
+  validateSecurityRequirements(options.security ?? [], schemeNames, `api '${options.name}'`);
+  for (const endpointBuilder of options.endpoints) {
+    validateSecurityRequirements(
+      endpointBuilder.security ?? [],
+      schemeNames,
+      `api '${options.name}' endpoint '${endpointBuilder.name}'`
+    );
+  }
   return { kind: "api", ...options };
 }
 
@@ -421,7 +620,40 @@ export interface ModuleBuilder extends ModuleDefinition {
 }
 
 export function defineModule(definition: ModuleDefinition): ModuleBuilder {
+  if (!definition.boundary.trim() || !definition.name.trim()) {
+    throw new TypeError("defineModule: boundary and name must be non-empty");
+  }
+  const modulePath = `${definition.boundary}/${definition.name}`;
+  const names = new Set<string>();
+  for (const declaration of definition.declarations) {
+    if (names.has(declaration.name)) {
+      throw new TypeError(
+        `defineModule '${modulePath}': duplicate declaration '${declaration.name}'`
+      );
+    }
+    names.add(declaration.name);
+  }
+  for (const endpointBuilder of definition.endpoints ?? []) {
+    if (names.has(endpointBuilder.name)) {
+      throw new TypeError(
+        `defineModule '${modulePath}': duplicate declaration '${endpointBuilder.name}'`
+      );
+    }
+    names.add(endpointBuilder.name);
+  }
+  for (const apiBuilder of definition.apis ?? []) {
+    if (names.has(apiBuilder.name)) {
+      throw new TypeError(
+        `defineModule '${modulePath}': duplicate declaration '${apiBuilder.name}'`
+      );
+    }
+    names.add(apiBuilder.name);
+  }
   return { kind: "module", ...definition };
+}
+
+function metadataFromSchema(schema: Schema<any>): MetadataIR {
+  return (schema as { readonly metadata?: MetadataIR }).metadata ?? {};
 }
 
 function toTypeExpression(
@@ -473,6 +705,7 @@ function buildFields(
   return Object.entries(fields).map(([name, schema]) => ({
     name,
     type: toTypeExpression(schema, "field", ids),
+    ...metadataFromSchema(schema),
   }));
 }
 
@@ -484,7 +717,7 @@ function buildDeclaration(
   const base = {
     id: ids.get(declaration)!,
     name: declaration.name,
-    description: declaration.description,
+    ...normalizeMetadata(declaration),
   };
   switch (declaration.kind) {
     case "model":
@@ -506,7 +739,9 @@ function buildDeclaration(
       };
     case "enum": {
       const members: EnumMemberIR[] = (declaration.members as readonly EnumMember[]).map(member =>
-        typeof member === "string" ? { name: member } : member
+        typeof member === "string"
+          ? { name: member }
+          : { name: member.name, ...normalizeMetadata(member) }
       );
       return { ...base, kind: "enum", members };
     }
@@ -516,7 +751,7 @@ function buildDeclaration(
       ).map(
         ([name, variantSchema]) => ({
           name,
-          description: variantSchema.description,
+          ...normalizeMetadata(variantSchema),
           payload: variantSchema.payload
             ? toTypeExpression(variantSchema.payload, "unionPayload", ids)
             : undefined,
@@ -533,10 +768,11 @@ function buildDeclaration(
       ).map(
         ([name, operationSchema]) => ({
           name,
-          description: operationSchema.description,
+          ...normalizeMetadata(operationSchema),
           params: Object.entries(operationSchema.params).map(([paramName, schema]) => ({
             name: paramName,
             type: toTypeExpression(schema, "parameter", ids),
+            ...metadataFromSchema(schema),
           })),
           result: toTypeExpression(operationSchema.result, "operationResult", ids),
           errors: operationSchema.errors.map(errorSchema =>
@@ -569,6 +805,7 @@ function buildHeaderFields(
       name,
       type: toTypeExpression(parameter.type, "apiHeader", ids),
       required: parameter.required,
+      ...metadataFromSchema(schema),
     };
   });
 }
@@ -587,6 +824,7 @@ function buildEndpoint(
     path: Object.entries(request.path ?? {}).map(([name, schema]): PathParameterIR => ({
       name,
       type: toTypeExpression(schema, "apiPath", ids),
+      ...metadataFromSchema(schema),
     })),
     query: Object.entries(request.query ?? {}).map(([name, schema]): QueryParameterIR => {
       const parameter = splitOptionalSchema(schema);
@@ -594,6 +832,7 @@ function buildEndpoint(
         name,
         type: toTypeExpression(parameter.type, "apiQuery", ids),
         required: parameter.required,
+        ...metadataFromSchema(schema),
       };
     }),
     headers: buildHeaderFields(request.headers, ids),
@@ -606,22 +845,28 @@ function buildEndpoint(
     ([name, response]) => ({
       name,
       statusCode: response.statusCode,
+      ...normalizeMetadata(response),
       ...(response.contentType !== undefined ? { contentType: response.contentType } : {}),
       headers: buildHeaderFields(response.headers, ids),
       ...(response.body !== undefined
         ? { body: toTypeExpression(response.body, "apiResponseBody", ids) }
         : {}),
-      ...(response.description !== undefined ? { description: response.description } : {}),
     })
   );
   return {
     id,
     name: endpointBuilder.name,
-    ...(endpointBuilder.description !== undefined
-      ? { description: endpointBuilder.description }
-      : {}),
+    ...normalizeMetadata(endpointBuilder),
     method: endpointBuilder.method,
     path: endpointBuilder.path,
+    ...(endpointBuilder.summary !== undefined ? { summary: endpointBuilder.summary } : {}),
+    ...(endpointBuilder.operationId !== undefined
+      ? { operationId: endpointBuilder.operationId }
+      : {}),
+    ...(endpointBuilder.tags !== undefined ? { tags: [...endpointBuilder.tags] } : {}),
+    ...(endpointBuilder.security !== undefined
+      ? { security: [...endpointBuilder.security] }
+      : {}),
     request: requestIR,
     responses,
   };
@@ -644,7 +889,11 @@ function buildApi(
   return {
     id: symbolId(modulePath, apiBuilder.name),
     name: apiBuilder.name,
-    ...(apiBuilder.description !== undefined ? { description: apiBuilder.description } : {}),
+    ...normalizeMetadata(apiBuilder),
+    ...(apiBuilder.securitySchemes !== undefined
+      ? { securitySchemes: [...apiBuilder.securitySchemes] }
+      : {}),
+    ...(apiBuilder.security !== undefined ? { security: [...apiBuilder.security] } : {}),
     endpointRefs,
   };
 }
@@ -655,6 +904,15 @@ function buildApi(
  */
 export function defineProgram(modules: readonly ModuleBuilder[]): DomainProgramIR {
   const modulePaths = modules.map(module => `${module.boundary}/${module.name}.domain`);
+  const seenPaths = new Set<string>();
+  for (const path of modulePaths) {
+    if (seenPaths.has(path)) {
+      throw new TypeError(
+        `defineProgram: duplicate module '${path.replace(/\.domain$/, "")}'`
+      );
+    }
+    seenPaths.add(path);
+  }
   const ids = new Map<DeclarationBuilder, string>();
   const endpointIds = new Map<EndpointBuilder, string>();
   modules.forEach((module, index) => {

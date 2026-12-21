@@ -92,8 +92,8 @@ describe("TypeScript schema builder", () => {
       value: scalar("string"),
       note: optional(scalar("string")),
     });
-    // The builder creates valid IR; the analyzer owns semantic rules. Use an
-    // IR edit to check validation is shared with the Langium frontend.
+    // The builder creates valid IR; the analyzer owns whole-program semantic
+    // rules. Use an IR edit to check that validation still catches violations.
     const program = defineProgram([
       defineModule({ boundary: "sales", name: "bad", declarations: [Bad] }),
     ]);
@@ -104,7 +104,11 @@ describe("TypeScript schema builder", () => {
     if (badModule.kind === "model") {
       (badModule.fields[1] as { name: string }).name = "value";
     }
-    const diagnostics = analyzeProgram(duplicate).diagnostics.map(diagnostic => diagnostic.code);
-    expect(diagnostics).toContain("DSL3203");
+    const diagnostics = analyzeProgram(duplicate).diagnostics;
+    expect(diagnostics.map(diagnostic => diagnostic.code)).toContain("DSL3203");
+    const duplicateField = diagnostics.find(diagnostic => diagnostic.code === "DSL3203")!;
+    expect(duplicateField.module).toBe("sales/bad");
+    expect(duplicateField.message).toContain("duplicate field 'value'");
+    expect(JSON.stringify(duplicateField)).not.toContain(".domain");
   });
 });

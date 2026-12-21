@@ -16,7 +16,8 @@ export interface SpikeDiagnostic {
   readonly code: string;
   readonly severity: "error";
   readonly message: string;
-  readonly file: string;
+  /** Stable logical module path such as `shop/models`; not a filesystem path. */
+  readonly module: string;
   readonly range?: SourceRange;
 }
 
@@ -142,6 +143,11 @@ export const BUILTIN_ARITY: Readonly<Record<string, number>> = {
 
 export function normalizeProjectPath(input: string): string {
   return posix.normalize(input.replaceAll("\\", "/")).replace(/^\.\//, "");
+}
+
+/** Strip the legacy virtual IR extension from a module address for diagnostics. */
+export function logicalModulePath(path: string): string {
+  return normalizeProjectPath(path).replace(/\.(?:domain|api)$/, "");
 }
 
 export function defaultModuleName(filePath: string, boundary: string): string | undefined {
@@ -285,15 +291,15 @@ export function createModuleState(ir: DomainModuleIR): ModuleAnalysisState {
     diagnostics.push({
       code: "DSL2005",
       severity: "error",
-      message: `file '${filePath}' must live below the directory of boundary '${ir.boundary}' to derive its module name`,
-      file: filePath,
+          message: `module '${logicalModulePath(filePath)}' must live below the directory of boundary '${ir.boundary}' to derive its module name`,
+      module: logicalModulePath(filePath),
     });
   } else if (ir.declaredName !== undefined && ir.declaredName !== expectedName) {
     diagnostics.push({
       code: "DSL2006",
       severity: "error",
       message: `declared module '${ir.declaredName}' does not match path-derived module name '${expectedName}'`,
-      file: filePath,
+      module: logicalModulePath(filePath),
       range: ir.headerRange ?? ir.range,
     });
   }
@@ -314,8 +320,8 @@ export function createModuleState(ir: DomainModuleIR): ModuleAnalysisState {
       diagnostics.push({
         code: "DSL2002",
         severity: "error",
-        message: `duplicate declaration '${declaration.name}' in module '${filePath}'`,
-        file: filePath,
+          message: `duplicate declaration '${declaration.name}' in module '${logicalModulePath(filePath)}'`,
+        module: logicalModulePath(filePath),
         range: declaration.range,
       });
       continue;
@@ -337,8 +343,8 @@ export function createModuleState(ir: DomainModuleIR): ModuleAnalysisState {
       diagnostics.push({
         code: "DSL2002",
         severity: "error",
-        message: `duplicate declaration '${endpoint.name}' in module '${filePath}'`,
-        file: filePath,
+          message: `duplicate declaration '${endpoint.name}' in module '${logicalModulePath(filePath)}'`,
+        module: logicalModulePath(filePath),
         range: endpoint.range,
       });
       continue;
@@ -359,8 +365,8 @@ export function createModuleState(ir: DomainModuleIR): ModuleAnalysisState {
     diagnostics.push({
       code: "DSL2002",
       severity: "error",
-      message: `duplicate declaration '${api.name}' in module '${filePath}'`,
-      file: filePath,
+          message: `duplicate declaration '${api.name}' in module '${logicalModulePath(filePath)}'`,
+      module: logicalModulePath(filePath),
       range: api.range,
     });
   }
@@ -386,8 +392,8 @@ export function bindModuleImports(
       diagnostics.push({
         code: "DSL2001",
         severity: "error",
-        message: `import target '${importNode.from}' does not resolve to a loaded .domain or .api file (${targetPath})`,
-        file: info.path,
+          message: `import target '${importNode.from}' does not resolve to a loaded module (${logicalModulePath(targetPath)})`,
+        module: logicalModulePath(info.path),
         range: importNode.range,
       });
       continue;
@@ -403,7 +409,7 @@ export function bindModuleImports(
             code: "DSL2003",
             severity: "error",
             message: `module '${targetPath}' declares no importable declaration '${specifier.importedName}'`,
-            file: info.path,
+            module: logicalModulePath(info.path),
             range: specifier.range,
           });
           continue;
@@ -416,8 +422,8 @@ export function bindModuleImports(
           diagnostics.push({
             code: "DSL2004",
             severity: "error",
-            message: `import binding '${localName}' conflicts with another name in module '${info.path}'`,
-            file: info.path,
+          message: `import binding '${localName}' conflicts with another name in module '${logicalModulePath(info.path)}'`,
+            module: logicalModulePath(info.path),
             range: specifier.range,
           });
           continue;
@@ -447,8 +453,8 @@ export function bindModuleImports(
         diagnostics.push({
           code: "DSL2004",
           severity: "error",
-          message: `namespace import alias '${importNode.alias}' conflicts with another name in module '${info.path}'`,
-          file: info.path,
+          message: `namespace import alias '${importNode.alias}' conflicts with another name in module '${logicalModulePath(info.path)}'`,
+          module: logicalModulePath(info.path),
           range: importNode.range,
         });
         continue;
@@ -546,8 +552,8 @@ export function analyzeModuleReferences(
         diagnostics.push({
           code: "DSL3001",
           severity: "error",
-          message: `unresolved type '${refName}' in module '${info.path}'`,
-          file: info.path,
+            message: `unresolved type '${refName}' in module '${logicalModulePath(info.path)}'`,
+          module: logicalModulePath(info.path),
           range: ref.range,
         });
       } else {
@@ -597,7 +603,7 @@ export function validateModule(
           code: "DSL3101",
           severity: "error",
           message: `built-in type '${resolution.name}' expects ${expectedArity} type argument(s), got ${ref.args.length}`,
-          file: info.path,
+          module: logicalModulePath(info.path),
           range: ref.range,
         });
       }
@@ -608,7 +614,7 @@ export function validateModule(
             code: "DSL3102",
             severity: "error",
             message: "'optional<T>' is only allowed as the complete type of a field or parameter",
-            file: info.path,
+            module: logicalModulePath(info.path),
             range: ref.range,
           });
         }
@@ -620,7 +626,7 @@ export function validateModule(
             code: "DSL3103",
             severity: "error",
             message: "'void' is only allowed as the success result type of a Service operation",
-            file: info.path,
+            module: logicalModulePath(info.path),
             range: ref.range,
           });
         }
@@ -630,7 +636,7 @@ export function validateModule(
         code: "DSL3104",
         severity: "error",
         message: `user-defined type '${ref.name}' cannot take type arguments`,
-        file: info.path,
+        module: logicalModulePath(info.path),
         range: ref.range,
       });
     }
@@ -647,7 +653,7 @@ export function validateModule(
           code: "DSL3203",
           severity: "error",
           message: `duplicate field '${field.name}'`,
-          file: info.path,
+          module: logicalModulePath(info.path),
           range: field.range,
         });
       }
@@ -725,7 +731,7 @@ export function validateModule(
           code: "DSL6008",
           severity: "error",
           message: `invalid HTTP header name '${header.name}' in endpoint '${endpointName}'`,
-          file: info.path,
+          module: logicalModulePath(info.path),
           range: header.range,
         });
       }
@@ -734,7 +740,7 @@ export function validateModule(
           code: "DSL6008",
           severity: "error",
           message: `header '${header.name}' is managed by the API structure and cannot be declared in ${response ? "response" : "request"} headers`,
-          file: info.path,
+          module: logicalModulePath(info.path),
           range: header.range,
         });
       }
@@ -743,7 +749,7 @@ export function validateModule(
           code: "DSL6007",
           severity: "error",
           message: `duplicate ${response ? "response" : "request"} header '${header.name}' in endpoint '${endpointName}'`,
-          file: info.path,
+          module: logicalModulePath(info.path),
           range: header.range,
         });
       }
@@ -753,7 +759,7 @@ export function validateModule(
           code: "DSL6008",
           severity: "error",
           message: `header '${header.name}' must use a scalar, enum, scalar alias, or list of scalar values`,
-          file: info.path,
+          module: logicalModulePath(info.path),
           range: header.type.range ?? header.range,
         });
       }
@@ -796,7 +802,7 @@ export function validateModule(
             code: "DSL5002",
             severity: "error",
             message: `service '${declaration.name}' declares operation '${operation.name}' more than once`,
-            file: info.path,
+            module: logicalModulePath(info.path),
             range: operation.range,
           });
         }
@@ -808,7 +814,7 @@ export function validateModule(
               code: "DSL5003",
               severity: "error",
               message: `operation '${operation.name}' declares parameter '${parameter.name}' more than once`,
-              file: info.path,
+              module: logicalModulePath(info.path),
               range: parameter.range,
             });
           }
@@ -828,7 +834,7 @@ export function validateModule(
               code: "DSL5001",
               severity: "error",
               message: `'${errorRef.name}' in the errors list of '${operation.name}' is not an Error declaration`,
-              file: info.path,
+              module: logicalModulePath(info.path),
               range: errorRef.range,
             });
           }
@@ -855,7 +861,7 @@ export function validateModule(
               code: "DSL3204",
               severity: "error",
               message: `duplicate enum member '${member.name}' in enum '${declaration.name}'`,
-              file: info.path,
+              module: logicalModulePath(info.path),
               range: member.range,
             });
           }
@@ -871,7 +877,7 @@ export function validateModule(
               code: "DSL3205",
               severity: "error",
               message: `duplicate union variant '${variant.name}' in union '${declaration.name}'`,
-              file: info.path,
+              module: logicalModulePath(info.path),
               range: variant.range,
             });
           }
@@ -882,7 +888,7 @@ export function validateModule(
             code: "DSL3202",
             severity: "error",
             message: `union '${declaration.name}' has no payload-bearing variant; use enum for a payload-free closed set`,
-            file: info.path,
+            module: logicalModulePath(info.path),
             range: declaration.range,
           });
         }
@@ -903,7 +909,7 @@ export function validateModule(
             code: "DSL3201",
             severity: "error",
             message: `type '${declaration.name}' may only wrap a scalar or a Model-like declaration`,
-            file: info.path,
+            module: logicalModulePath(info.path),
             range: declaration.range,
           });
         }
@@ -922,7 +928,7 @@ export function validateModule(
         code: "DSL6001",
         severity: "error",
         message: `endpoint '${endpoint.name}' path '${endpoint.path}' must start with '/' and contain no whitespace, '?' or '#'`,
-        file: info.path,
+        module: logicalModulePath(info.path),
         range: endpoint.range,
       });
     }
@@ -932,7 +938,7 @@ export function validateModule(
         code: "DSL6001",
         severity: "error",
         message: `endpoint '${endpoint.name}': ${placeholderResult.error}`,
-        file: info.path,
+        module: logicalModulePath(info.path),
         range: endpoint.range,
       });
     }
@@ -943,7 +949,7 @@ export function validateModule(
           code: "DSL6001",
           severity: "error",
           message: `endpoint '${endpoint.name}' repeats path placeholder '{${name}}'; declare each placeholder once`,
-          file: info.path,
+          module: logicalModulePath(info.path),
           range: endpoint.range,
         });
       }
@@ -957,7 +963,7 @@ export function validateModule(
           code: "DSL6004",
           severity: "error",
           message: `endpoint '${endpoint.name}' declares path parameter '${parameter.name}' more than once`,
-          file: info.path,
+          module: logicalModulePath(info.path),
           range: parameter.range,
         });
       }
@@ -967,7 +973,7 @@ export function validateModule(
           code: "DSL6005",
           severity: "error",
           message: `path parameter '${parameter.name}' must use a URL-serializable scalar, enum, or scalar alias`,
-          file: info.path,
+          module: logicalModulePath(info.path),
           range: parameter.type.range ?? parameter.range,
         });
       }
@@ -978,7 +984,7 @@ export function validateModule(
           code: "DSL6002",
           severity: "error",
           message: `path placeholder '{${name}}' in endpoint '${endpoint.name}' is missing from request.path`,
-          file: info.path,
+          module: logicalModulePath(info.path),
           range: endpoint.range,
         });
       }
@@ -989,7 +995,7 @@ export function validateModule(
           code: "DSL6003",
           severity: "error",
           message: `request.path parameter '${name}' does not appear in endpoint '${endpoint.name}' path '${endpoint.path}'`,
-          file: info.path,
+          module: logicalModulePath(info.path),
           range: endpoint.request.path.find(parameter => parameter.name === name)?.range
             ?? endpoint.request.range,
         });
@@ -1003,7 +1009,7 @@ export function validateModule(
           code: "DSL6004",
           severity: "error",
           message: `endpoint '${endpoint.name}' declares query parameter '${parameter.name}' more than once`,
-          file: info.path,
+          module: logicalModulePath(info.path),
           range: parameter.range,
         });
       }
@@ -1013,7 +1019,7 @@ export function validateModule(
           code: "DSL6006",
           severity: "error",
           message: `query parameter '${parameter.name}' must use a URL-serializable scalar, enum, alias, or list of scalar values`,
-          file: info.path,
+          module: logicalModulePath(info.path),
           range: parameter.type.range ?? parameter.range,
         });
       }
@@ -1028,7 +1034,7 @@ export function validateModule(
         code: "DSL6010",
         severity: "error",
         message: `request of endpoint '${endpoint.name}' has invalid content-type '${requestContentType}'`,
-        file: info.path,
+        module: logicalModulePath(info.path),
         range: endpoint.request.range ?? endpoint.range,
       });
     }
@@ -1039,7 +1045,7 @@ export function validateModule(
         code: "DSL6011",
         severity: "error",
         message: `request of endpoint '${endpoint.name}' must declare both content-type and body, or neither`,
-        file: info.path,
+        module: logicalModulePath(info.path),
         range: endpoint.request.range ?? endpoint.range,
       });
     }
@@ -1056,7 +1062,7 @@ export function validateModule(
           code: "DSL6009",
           severity: "error",
           message: `response '${response.name}' in endpoint '${endpoint.name}' has invalid HTTP status code ${response.statusCode}`,
-          file: info.path,
+          module: logicalModulePath(info.path),
           range: response.range,
         });
       }
@@ -1066,7 +1072,7 @@ export function validateModule(
           code: "DSL6010",
           severity: "error",
           message: `response '${response.name}' has invalid content-type '${contentType}'`,
-          file: info.path,
+          module: logicalModulePath(info.path),
           range: response.range,
         });
       }
@@ -1075,7 +1081,7 @@ export function validateModule(
           code: "DSL6011",
           severity: "error",
           message: `response '${response.name}' in endpoint '${endpoint.name}' must declare both content-type and body, or neither`,
-          file: info.path,
+          module: logicalModulePath(info.path),
           range: response.range,
         });
       }
@@ -1084,7 +1090,7 @@ export function validateModule(
           code: "DSL6013",
           severity: "error",
           message: `endpoint '${endpoint.name}' declares response '${response.name}' more than once`,
-          file: info.path,
+          module: logicalModulePath(info.path),
           range: response.range,
         });
       }
@@ -1095,7 +1101,7 @@ export function validateModule(
           code: "DSL6012",
           severity: "error",
           message: `endpoint '${endpoint.name}' has duplicate response key status ${response.statusCode}, content-type '${contentType ?? "<none>"}'`,
-          file: info.path,
+          module: logicalModulePath(info.path),
           range: response.range,
         });
       }
@@ -1110,7 +1116,7 @@ export function validateModule(
         code: "DSL6016",
         severity: "error",
         message: `api '${api.name}' must list at least one endpoint`,
-        file: info.path,
+        module: logicalModulePath(info.path),
         range: api.range,
       });
     }
@@ -1128,7 +1134,7 @@ export function validateModule(
           code: "DSL6014",
           severity: "error",
           message: `api '${api.name}' references unknown endpoint '${reference.name}'`,
-          file: info.path,
+          module: logicalModulePath(info.path),
           range: reference.range ?? api.range,
         });
         continue;
@@ -1138,7 +1144,7 @@ export function validateModule(
           code: "DSL6015",
           severity: "error",
           message: `api '${api.name}' lists endpoint '${target.name}' more than once`,
-          file: info.path,
+          module: logicalModulePath(info.path),
           range: reference.range ?? api.range,
         });
         continue;
@@ -1156,7 +1162,7 @@ export function validateModule(
           code: "DSL6017",
           severity: "error",
           message: `api '${api.name}' has conflicting route ${declaration.method} ${declaration.path} from endpoints '${existing.name}' and '${endpoint.name}'`,
-          file: info.path,
+          module: logicalModulePath(info.path),
           range: api.range,
         });
       } else {
@@ -1167,7 +1173,9 @@ export function validateModule(
 }
 
 export function computePublicByBoundary(
-  modules: Iterable<ModuleInfo>
+  modules: Iterable<ModuleInfo>,
+  resolvedTypes?: ReadonlyMap<TypeExpressionIR, TypeResolution>,
+  endpointsById?: ReadonlyMap<SymbolId, EndpointInfo>
 ): Map<string, Set<SymbolInfo>> {
   const moduleList = [...modules];
   const symbols = moduleList.flatMap(module => [...module.symbols.values()]);
@@ -1182,6 +1190,40 @@ export function computePublicByBoundary(
         symbol.declaration.isPublic
       ) {
         stack.push(symbol);
+      }
+    }
+    // APIs are public entry points too: everything reachable from an API's
+    // request/response signatures is part of that boundary's public surface.
+    if (resolvedTypes && endpointsById) {
+      const addApiTypeReference = (reference: TypeExpressionIR): void => {
+        const resolution = resolvedTypes.get(reference);
+        if (resolution?.kind === "symbol") {
+          stack.push(resolution.symbol);
+        }
+        for (const argument of reference.args) {
+          addApiTypeReference(argument);
+        }
+      };
+      for (const module of moduleList) {
+        if (module.boundary !== boundary) {
+          continue;
+        }
+        for (const api of module.ir.apis ?? []) {
+          for (const reference of api.endpointRefs) {
+            const endpoint = resolveEndpointReference(
+              module,
+              reference.name,
+              reference.targetId,
+              endpointsById
+            );
+            if (!endpoint) {
+              continue;
+            }
+            for (const typeReference of endpointTypeReferences(endpoint.declaration)) {
+              addApiTypeReference(typeReference);
+            }
+          }
+        }
       }
     }
     while (stack.length > 0) {
@@ -1221,8 +1263,8 @@ export function computeVisibilityDiagnostics(
         diagnostics.push({
           code: "DSL4002",
           severity: "error",
-          message: `type '${target.module.boundary}.${target.module.path.replace(/\.(?:domain|api)$/, "")}.${target.name}' is not accessible from boundary '${module.boundary}': it is not reachable from any public event of boundary '${target.module.boundary}'`,
-          file: module.path,
+          message: `type '${logicalModulePath(target.module.path)}#${target.name}' is not accessible from boundary '${module.boundary}': it is not reachable from any public event or API of boundary '${target.module.boundary}'`,
+          module: logicalModulePath(module.path),
           range: binding.range,
         });
       }
@@ -1243,7 +1285,7 @@ export function computeVisibilityDiagnostics(
           code: "DSL4003",
           severity: "error",
           message: `non-public event '${symbol.name}' is reachable from the public event closure of boundary '${boundary}'; declare it as 'public event' or keep it internal`,
-          file: symbol.module.path,
+          module: logicalModulePath(symbol.module.path),
           range: symbol.declaration.range,
         });
       }
@@ -1265,8 +1307,8 @@ export function computeVisibilityDiagnostics(
           diagnostics.push({
             code: "DSL4002",
             severity: "error",
-            message: `type '${target.module.boundary}.${target.module.path.replace(/\.(?:domain|api)$/, "")}.${target.name}' is not accessible from boundary '${module.boundary}': it is not reachable from any public event of boundary '${target.module.boundary}'`,
-            file: module.path,
+          message: `type '${logicalModulePath(target.module.path)}#${target.name}' is not accessible from boundary '${module.boundary}': it is not reachable from any public event or API of boundary '${target.module.boundary}'`,
+            module: logicalModulePath(module.path),
             range: ref.range,
           });
         }
@@ -1288,14 +1330,25 @@ export function buildProjectAnalysis(
       resolvedTypes.set(ref, resolution);
     }
   }
-  const publicByBoundary = computePublicByBoundary(modules.values());
-  const diagnostics = sorted.flatMap(([, state]) => state.diagnostics);
-  diagnostics.push(
+  const endpointsById = new Map<SymbolId, EndpointInfo>();
+  for (const moduleInfo of modules.values()) {
+    for (const endpoint of moduleInfo.endpoints.values()) {
+      endpointsById.set(endpoint.id, endpoint);
+    }
+  }
+  const publicByBoundary = computePublicByBoundary(
+    modules.values(),
+    resolvedTypes,
+    endpointsById
+  );
+  const rawDiagnostics = sorted.flatMap(([, state]) => state.diagnostics);
+  rawDiagnostics.push(
     ...computeVisibilityDiagnostics(sorted.map(([, state]) => state), publicByBoundary)
   );
+  const diagnostics = rawDiagnostics;
   diagnostics.sort((a, b) => {
     return (
-      a.file.localeCompare(b.file) ||
+      a.module.localeCompare(b.module) ||
       (a.range?.start.line ?? 0) - (b.range?.start.line ?? 0) ||
       (a.range?.start.character ?? 0) - (b.range?.start.character ?? 0) ||
       a.code.localeCompare(b.code)

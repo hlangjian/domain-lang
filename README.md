@@ -45,12 +45,16 @@ import {
 - TypeScript builders for models, enums, closed unions, events, errors,
   services, type aliases, lists, maps, optional fields and lazy refs
 - Independent `endpoint` and `api` builders for HTTP API contracts
+- `withMetadata` field metadata/constraints plus declaration metadata:
+  descriptions, examples, defaults, deprecation and custom annotations
+- API/operation metadata: `summary`, `operationId`, `tags`, `deprecated`, API keys and OpenID Connect security
 - Static `Infer<typeof Schema>` output types for models, enums and unions
 - Semantic analysis: unresolved types, builtin usage, boundary visibility,
   path/parameter matching, response structure checks, endpoint/API validation
 - Incremental analysis with direct `targetId` dependency tracking
 - TypeScript code generation
 - OpenAPI 3.2 JSON generation from API declarations
+- Boundary public surface includes public events and API signatures; diagnostics use logical module paths without fake `.domain` file locations
 - CLI commands `check`, `gen` and `openapi`
 
 ## Install and verify

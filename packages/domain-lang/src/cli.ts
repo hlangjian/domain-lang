@@ -35,8 +35,8 @@ function usage(): string {
 
 function formatDiagnostic(diagnostic: SpikeDiagnostic): string {
   const position = diagnostic.range
-    ? `${diagnostic.file}:${diagnostic.range.start.line + 1}:${diagnostic.range.start.character + 1}`
-    : diagnostic.file;
+    ? `${diagnostic.module}:${diagnostic.range.start.line + 1}:${diagnostic.range.start.character + 1}`
+    : diagnostic.module;
   return `${position}: ${diagnostic.code}: ${diagnostic.message}`;
 }
 

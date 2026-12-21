@@ -125,7 +125,9 @@ describe("IR-driven analysis and generation", () => {
     });
     const codes = analyzeProgram(program).diagnostics.map(diagnostic => diagnostic.code).sort();
     expect(codes).toEqual(["DSL3102", "DSL3103"]);
-    expect(analyzeProgram(program).diagnostics.every(diagnostic => diagnostic.range === undefined)).toBe(true);
+    const diagnostics = analyzeProgram(program).diagnostics;
+    expect(diagnostics.every(diagnostic => diagnostic.range === undefined)).toBe(true);
+    expect(diagnostics.every(diagnostic => diagnostic.module === "sales/pricing")).toBe(true);
   });
 
   it("keeps core IR analyzer and generators free of parser/editor dependencies", () => {

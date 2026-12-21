@@ -22,6 +22,9 @@ Specification: [OpenAPI Specification v3.2.0](https://spec.openapis.org/oas/v3.2
 | TypeScript builder | OpenAPI 3.2 |
 |---|---|
 | `endpoint({ method, path })` | Path Item operations, including `QUERY` and `TRACE` |
+| endpoint `summary` / `description` / `tags` / `deprecated` | Operation Object fields |
+| endpoint `operationId` | Operation Object `operationId` (otherwise derived from endpoint name) |
+| endpoint / api `security`, `api.securitySchemes` | Operation/top-level `security` and `components.securitySchemes` |
 | `request.path` | path parameters, always `required: true` |
 | `request.query` | query parameters; optional comes from `optional(...)` |
 | `request.headers` | header parameters |
@@ -41,11 +44,18 @@ Specification: [OpenAPI Specification v3.2.0](https://spec.openapis.org/oas/v3.2
 | `bool` | boolean |
 | `bytes` | string + format `byte` |
 | `decimal` | string + format `decimal` |
+| field `withMetadata` description / examples / default / deprecated / constraints | JSON Schema keywords on the property schema |
 
-Each `api` produces one `<apiName>.openapi.json`. The generator uses the
-endpoint id (module path + `#` + name) as `operationId` when endpoint names
-collide inside an API; otherwise it uses the endpoint name. `info.version` is a
-generator option because API versions are not part of the language model.
+Each `api` produces one `<apiName>.openapi.json`. An explicit endpoint
+`operationId` wins; otherwise the generator uses the endpoint name, qualified
+with the endpoint id when endpoint names collide inside an API. `info.version`
+is a generator option because API versions are not part of the language model.
+
+`apiKeySecurity(...)` maps to an OpenAPI `apiKey` scheme (`in` = `header`,
+`query` or `cookie`; `parameterName` is the wire parameter name).
+`openIdConnectSecurity(...)` maps to `openIdConnect`. Security requirements are
+declared with `securityRequirement({ SchemeName: ["scope"] })` and may be
+attached to an API or a single endpoint.
 
 ## Shapes the generator currently rejects
 
@@ -56,7 +66,8 @@ document for:
   one header map per status
 - same-status branches mixing body and no-body responses
 - request header parameters named `Accept` or `Authorization` — OpenAPI ignores
-  such header parameters and security/negotiation is not modeled yet
+  such header parameters; use API security for authorization and model content
+  negotiation separately
 - duplicate `api` names across modules
 - unresolved endpoint refs or missing content-type on a body
 
@@ -67,16 +78,15 @@ document for:
   `application/x-ndjson`, etc.) from `contentType` rather than add a separate
   `stream<T>` builder type; this needs a generator implementation and SSE
   event-envelope convention.
-- **Security**: add first-class `openid-connect` and `api-key` security
-  declarations/references. They should not be expressed through ordinary
-  request headers.
 - **Cookies**: add `request.cookies`, mapped to `in: cookie` parameters.
 - **Response description**: builder `description` is optional at the moment;
   the desired model is to drop response descriptions and not require response
   branch names in OpenAPI.
-- **Metadata constraints**: `deprecated`, `example`, `default` and schema
-  constraints are not modeled. TypeScript builders are the preferred first
-  surface, especially for typed example/default values.
+- **Metadata**: field/declaration metadata is carried in IR and the built-in
+  OpenAPI generator consumes descriptions, examples, defaults, deprecation,
+  constraints, operation metadata and security. Other generator-specific
+  metadata can use `annotations`; typed validation code generation remains the
+  consumer generator's responsibility.
 - **Map keys**: the generator should reject non-string `map` keys.
 - **Scalar serialization**: `long` would be more accurate as a string in JSON;
   `duration` currently uses the standard JSON Schema `duration` format.
@@ -92,4 +102,5 @@ pnpm generate:api-openapi
 
 The tests cover valid 3.2 output, path/header/content mapping, union schemas,
 same-status content alternatives, unrepresentable responses, CLI output,
-`QUERY`/`TRACE`, typed request bodies and checked-in example parity.
+`QUERY`/`TRACE`, typed request bodies, field/operation metadata, security
+schemes and checked-in example parity.

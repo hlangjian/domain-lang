@@ -17,6 +17,36 @@ export interface SourceRange {
 
 export type SymbolId = string;
 
+/** Validation keywords carried by the IR for user-written generators. */
+export interface SchemaConstraintsIR {
+  readonly minLength?: number;
+  readonly maxLength?: number;
+  readonly pattern?: string;
+  readonly minimum?: number;
+  readonly maximum?: number;
+  readonly exclusiveMinimum?: number;
+  readonly exclusiveMaximum?: number;
+  readonly multipleOf?: number;
+  readonly minItems?: number;
+  readonly maxItems?: number;
+  readonly uniqueItems?: boolean;
+  readonly minProperties?: number;
+  readonly maxProperties?: number;
+}
+
+/**
+ * Generator-neutral contract metadata. The core only carries it; each
+ * generator decides how to render it.
+ */
+export interface MetadataIR {
+  readonly description?: string;
+  readonly deprecated?: boolean;
+  readonly examples?: readonly unknown[];
+  readonly default?: unknown;
+  readonly constraints?: SchemaConstraintsIR;
+  readonly annotations?: Readonly<Record<string, unknown>>;
+}
+
 export interface DomainProgramIR {
   readonly modules: DomainModuleIR[];
 }
@@ -65,10 +95,9 @@ export type DeclarationIR =
 
 export type TypeDeclarationIR = Exclude<DeclarationIR, ServiceDeclarationIR>;
 
-interface BaseDeclarationIR {
+interface BaseDeclarationIR extends MetadataIR {
   readonly id: SymbolId;
   readonly name: string;
-  readonly description?: string;
   readonly range?: SourceRange;
 }
 
@@ -98,9 +127,8 @@ export interface EnumDeclarationIR extends BaseDeclarationIR {
   readonly members: EnumMemberIR[];
 }
 
-export interface EnumMemberIR {
+export interface EnumMemberIR extends MetadataIR {
   readonly name: string;
-  readonly description?: string;
   readonly range?: SourceRange;
 }
 
@@ -109,9 +137,8 @@ export interface UnionDeclarationIR extends BaseDeclarationIR {
   readonly variants: UnionVariantIR[];
 }
 
-export interface UnionVariantIR {
+export interface UnionVariantIR extends MetadataIR {
   readonly name: string;
-  readonly description?: string;
   readonly payload?: TypeExpressionIR;
   readonly range?: SourceRange;
 }
@@ -121,25 +148,22 @@ export interface ServiceDeclarationIR extends BaseDeclarationIR {
   readonly operations: OperationIR[];
 }
 
-export interface OperationIR {
+export interface OperationIR extends MetadataIR {
   readonly name: string;
-  readonly description?: string;
   readonly params: ParameterIR[];
   readonly result: TypeExpressionIR;
   readonly errors: TypeExpressionIR[];
   readonly range?: SourceRange;
 }
 
-export interface ParameterIR {
+export interface ParameterIR extends MetadataIR {
   readonly name: string;
-  readonly description?: string;
   readonly type: TypeExpressionIR;
   readonly range?: SourceRange;
 }
 
-export interface FieldIR {
+export interface FieldIR extends MetadataIR {
   readonly name: string;
-  readonly description?: string;
   readonly type: TypeExpressionIR;
   readonly range?: SourceRange;
 }
@@ -182,21 +206,20 @@ export type HttpMethod =
   | "TRACE"
   | "QUERY";
 
-export interface HeaderFieldIR {
+export interface HeaderFieldIR extends MetadataIR {
   readonly name: string;
   readonly type: TypeExpressionIR;
   readonly required: boolean;
-  readonly description?: string;
   readonly range?: SourceRange;
 }
 
-export interface PathParameterIR {
+export interface PathParameterIR extends MetadataIR {
   readonly name: string;
   readonly type: TypeExpressionIR;
   readonly range?: SourceRange;
 }
 
-export interface QueryParameterIR {
+export interface QueryParameterIR extends MetadataIR {
   readonly name: string;
   readonly type: TypeExpressionIR;
   readonly required: boolean;
@@ -212,22 +235,46 @@ export interface EndpointRequestIR {
   readonly range?: SourceRange;
 }
 
-export interface EndpointResponseIR {
+/** A security requirement maps scheme names (from the API) to OAuth scopes. */
+export interface SecurityRequirementIR {
+  readonly schemes: Readonly<Record<string, readonly string[]>>;
+}
+
+export interface ApiKeySecuritySchemeIR {
+  readonly kind: "apiKey";
+  readonly name: string;
+  readonly in: "header" | "query" | "cookie";
+  readonly parameterName: string;
+  readonly description?: string;
+}
+
+export interface OpenIdConnectSecuritySchemeIR {
+  readonly kind: "openIdConnect";
+  readonly name: string;
+  readonly openIdConnectUrl: string;
+  readonly description?: string;
+}
+
+export type SecuritySchemeIR = ApiKeySecuritySchemeIR | OpenIdConnectSecuritySchemeIR;
+
+export interface EndpointResponseIR extends MetadataIR {
   readonly name: string;
   readonly contentType?: string;
   readonly statusCode: number;
   readonly headers: HeaderFieldIR[];
   readonly body?: TypeExpressionIR;
-  readonly description?: string;
   readonly range?: SourceRange;
 }
 
-export interface EndpointIR {
+export interface EndpointIR extends MetadataIR {
   readonly id: SymbolId;
   readonly name: string;
-  readonly description?: string;
   readonly method: HttpMethod;
   readonly path: string;
+  readonly summary?: string;
+  readonly operationId?: string;
+  readonly tags?: readonly string[];
+  readonly security?: readonly SecurityRequirementIR[];
   readonly request: EndpointRequestIR;
   readonly responses: EndpointResponseIR[];
   readonly range?: SourceRange;
@@ -240,10 +287,11 @@ export interface EndpointReferenceIR {
   readonly range?: SourceRange;
 }
 
-export interface ApiIR {
+export interface ApiIR extends MetadataIR {
   readonly id: SymbolId;
   readonly name: string;
-  readonly description?: string;
+  readonly securitySchemes?: readonly SecuritySchemeIR[];
+  readonly security?: readonly SecurityRequirementIR[];
   readonly endpointRefs: EndpointReferenceIR[];
   readonly range?: SourceRange;
 }

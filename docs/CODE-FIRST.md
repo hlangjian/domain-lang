@@ -117,6 +117,109 @@ Builder rules:
 - `generateTypeScript(analysis)` and `generateOpenApi32(analysis, options)` are pure functions
   and return files; they do not write to disk
 
+## Contract metadata and constraints
+
+Field and parameter metadata is attached with `withMetadata`. It preserves
+`Infer` and is typed against the wrapped schema:
+
+```ts
+import { model, optional, scalar, withMetadata } from "domain-lang";
+
+const Order = model(
+  "Order",
+  {
+    id: withMetadata(scalar("uuid"), {
+      description: "Order identifier.",
+      examples: ["00000000-0000-0000-0000-000000000000"],
+      deprecated: true,
+      constraints: { pattern: "^[0-9a-f-]+$" },
+    }),
+    note: withMetadata(optional(scalar("string")), {
+      description: "Optional note.",
+      constraints: { maxLength: 200 },
+    }),
+  },
+  {
+    description: "An order.",
+    annotations: { owner: "sales" },
+  }
+);
+```
+
+`withMetadata` accepts `description`, `deprecated`, `examples`, `default`,
+`constraints` and generator-specific `annotations`. Supported constraints use
+JSON Schema keyword names: `minLength`, `maxLength`, `pattern`, `minimum`,
+`maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`, `minItems`,
+`maxItems`, `uniqueItems`, `minProperties` and `maxProperties`.
+
+Declaration builders accept the same metadata fields in their options.
+`EndpointOptions` additionally accepts `summary`, `operationId`, `tags` and
+`security`. `ApiOptions` accepts `securitySchemes` and `security`:
+
+```ts
+import {
+  api,
+  apiKeySecurity,
+  endpoint,
+  openIdConnectSecurity,
+  scalar,
+  securityRequirement,
+} from "domain-lang";
+
+const getOrder = endpoint({
+  name: "getOrder",
+  summary: "Get one order",
+  operationId: "orders.get",
+  tags: ["orders"],
+  deprecated: true,
+  security: [securityRequirement({ ApiKeyAuth: [] })],
+  method: "GET",
+  path: "/orders/{id}",
+  request: { path: { id: scalar("uuid") } },
+  responses: {
+    Ok: { statusCode: 200, contentType: "application/json", body: Order },
+  },
+});
+
+const OrderApi = api({
+  name: "OrderApi",
+  endpoints: [getOrder],
+  securitySchemes: [
+    apiKeySecurity({
+      name: "ApiKeyAuth",
+      in: "header",
+      parameterName: "X-API-Key",
+    }),
+    openIdConnectSecurity({
+      name: "Oidc",
+      openIdConnectUrl: "https://example.com/.well-known/openid-configuration",
+    }),
+  ],
+  security: [securityRequirement({ ApiKeyAuth: [] })],
+});
+```
+
+`generateOpenApi32` emits field metadata as JSON Schema keywords and emits
+security schemes/requirements, operation IDs, summaries, tags and deprecation.
+Other generators can read the same fields from the IR directly; `annotations`
+is an escape hatch for domain-specific generator metadata.
+
+## Diagnostics
+
+Builder construction checks locally decidable invariants immediately (duplicate
+module-owned declarations, duplicate module paths, invalid metadata and
+security references). TypeScript checks the shape of builder calls at
+authoring time.
+
+Whole-program checks stay in `analyzeProgram`. Diagnostics carry a logical
+`module` path such as `shop/models`, never a claim that `.domain` is a
+filesystem file. Module addresses inside symbol IDs remain internal.
+
+API declarations are public entry points: a boundary's public surface includes
+types reachable from `public event` declarations **and** from API
+request/response signatures. Ordinary domain types are not given a separate
+`public` flag.
+
 ## CLI
 
 After `pnpm build`:
@@ -168,10 +271,10 @@ direct `targetId` dependencies for domain types and endpoint references.
 
 ## Not in scope yet
 
-- Runtime `parse()` / `validate()` and a Zod adapter
-- Compile-time boundary visibility; the analyzer reports diagnostics when the
-  program is analyzed
-- `example` / `default` / schema constraints metadata
+- Runtime `parse()` / `validate()` and a built-in Zod generator. Preserve the
+  constraints in IR and let the consumer's generator emit validators.
+- Full compile-time boundary visibility; the analyzer reports it once the full
+  program is built
 
 See [OPENAPI-3.2-EXPERIMENT.md](OPENAPI-3.2-EXPERIMENT.md) for generator details
 and current model gaps.
