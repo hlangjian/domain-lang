@@ -40,7 +40,7 @@ Specification: [OpenAPI Specification v3.2.0](https://spec.openapis.org/oas/v3.2
 | type alias | schema alias / `$ref` |
 | `list<T>` | array schema |
 | `map<string, V>` | object with `additionalProperties: V` |
-| `nullable<T>` | `anyOf: [T schema, { type: "null" }]`; does not change `required` |
+| `nullable<T>` | inline schema adds `"null"` to its `type` array (for example `["string", "null"]`); `$ref`/composed schemas use `anyOf: [T schema, { type: "null" }]`; does not change `required` |
 | `string` / `uuid` / `date` / `time` / `datetime` / `instant` / `duration` | string + format |
 | `int` | integer `int32` |
 | `long` | string `int64` (decimal digits; JSON has no lossless integer representation) |

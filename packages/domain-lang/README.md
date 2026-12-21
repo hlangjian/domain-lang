@@ -59,8 +59,9 @@ Builder highlights:
 - `object()` models an arbitrary JSON object (`Record<string, unknown>` in
   `Infer` and generated TypeScript; an open `type: object` schema in OpenAPI)
 - `nullable(schema)` models required fields that can be JSON `null`
-  (`T | null` in Infer/generated TypeScript, `anyOf` with `type: null` in
-  OpenAPI); combine with `optional(...)` for optional nullable fields
+  (`T | null` in Infer/generated TypeScript; OpenAPI adds `"null"` to an inline
+  `type` array or uses `anyOf` for `$ref`/composed schemas); combine with
+  `optional(...)` for optional nullable fields
 - `endpoint("/tickets/{ticketId}", options)` infers required `request.path` keys
   from the string-literal path; `request.cookies`, `body: optional(...)` and
   `1XX`–`5XX` status ranges are supported

@@ -23,6 +23,7 @@ import {
 describe("nullable(T) wrapper", () => {
   it("models required T | null fields with containers, aliases and metadata", async () => {
     const MaybeComment = alias("MaybeComment", nullable(scalar("string")));
+    const Details = model("Details", { id: scalar("string") });
     const Approval = model("Approval", {
       comment: nullable(scalar("string")),
       decidedAt: nullable(scalar("datetime")),
@@ -32,6 +33,7 @@ describe("nullable(T) wrapper", () => {
       snapshot: nullable(object()),
       maybeSnapshot: optional(nullable(object())),
       aliasComment: MaybeComment,
+      details: nullable(Details),
       described: nullable(scalar("string"), {
         description: "Comment or null.",
         constraints: { minLength: 1 },
@@ -53,7 +55,7 @@ describe("nullable(T) wrapper", () => {
     const ApprovalApi = api({ name: "ApprovalApi", endpoints: [getApproval] });
     const approvals = defineModule({
       name: "approvals",
-      declarations: [MaybeComment, Approval],
+      declarations: [MaybeComment, Details, Approval],
       endpoints: [getApproval],
       apis: [ApprovalApi],
     });
@@ -75,6 +77,7 @@ describe("nullable(T) wrapper", () => {
       scores: new Map([["x", 1], ["y", null]]),
       snapshot: null,
       aliasComment: null,
+      details: null,
       described: null,
     };
     void value;
@@ -87,6 +90,7 @@ describe("nullable(T) wrapper", () => {
       snapshot: { arbitrary: true },
       maybeSnapshot: null,
       aliasComment: "text",
+      details: { id: "details" },
       described: "ok",
     };
     void withValues;
@@ -97,6 +101,7 @@ describe("nullable(T) wrapper", () => {
       scores: new Map(),
       snapshot: null,
       aliasComment: null,
+      details: null,
       described: null,
     };
     void missingComment;
@@ -119,13 +124,14 @@ describe("nullable(T) wrapper", () => {
     expect(typescript).toContain("snapshot: Record<string, unknown> | null;");
     expect(typescript).toContain("maybeSnapshot?: Record<string, unknown> | null;");
     expect(typescript).toContain("aliasComment: MaybeComment;");
+    expect(typescript).toContain("details: Details | null;");
     expect(typescript).toContain("described: string | null;");
 
     const [generated] = generateOpenApi32(analysis);
     const schemas = generated.document.components.schemas as Record<string, any>;
     const approval = schemas.Approval;
     expect(schemas.MaybeComment).toEqual({
-      anyOf: [{ type: "string" }, { type: "null" }],
+      type: ["string", "null"],
     });
     expect(approval.required).toEqual([
       "comment",
@@ -134,44 +140,45 @@ describe("nullable(T) wrapper", () => {
       "scores",
       "snapshot",
       "aliasComment",
+      "details",
       "described",
     ]);
     expect(approval.properties.comment).toEqual({
-      anyOf: [{ type: "string" }, { type: "null" }],
+      type: ["string", "null"],
     });
     expect(approval.properties.decidedAt).toEqual({
-      anyOf: [
-        { type: "string", format: "date-time" },
-        { type: "null" },
-      ],
+      type: ["string", "null"],
+      format: "date-time",
     });
     expect(approval.properties.maybeComment).toEqual({
-      anyOf: [{ type: "string" }, { type: "null" }],
+      type: ["string", "null"],
     });
     expect(approval.properties.labels).toEqual({
       type: "array",
-      items: { anyOf: [{ type: "string" }, { type: "null" }] },
+      items: { type: ["string", "null"] },
     });
     expect(approval.properties.scores).toEqual({
       type: "object",
       additionalProperties: {
-        anyOf: [
-          { type: "integer", format: "int32" },
-          { type: "null" },
-        ],
+        type: ["integer", "null"],
+        format: "int32",
       },
     });
     expect(approval.properties.snapshot).toEqual({
-      anyOf: [
-        { type: "object", additionalProperties: {} },
-        { type: "null" },
-      ],
+      type: ["object", "null"],
+      additionalProperties: {},
     });
     expect(approval.properties.aliasComment).toEqual({
       $ref: "#/components/schemas/MaybeComment",
     });
+    expect(approval.properties.details).toEqual({
+      anyOf: [
+        { $ref: "#/components/schemas/Details" },
+        { type: "null" },
+      ],
+    });
     expect(approval.properties.described).toMatchObject({
-      anyOf: [{ type: "string" }, { type: "null" }],
+      type: ["string", "null"],
       description: "Comment or null.",
       minLength: 1,
       examples: ["ok", null],

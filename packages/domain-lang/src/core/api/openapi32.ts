@@ -184,6 +184,20 @@ function schemaTypeForReference(
   }
 }
 
+function nullableSchema(schema: Record<string, unknown>): Record<string, unknown> {
+  if (typeof schema.type === "string") {
+    return { ...schema, type: [schema.type, "null"] };
+  }
+  if (
+    Array.isArray(schema.type) &&
+    schema.type.every(value => typeof value === "string")
+  ) {
+    if (schema.type.includes("null")) return schema;
+    return { ...schema, type: [...schema.type, "null"] };
+  }
+  return { anyOf: [schema, { type: "null" }] };
+}
+
 function schemaForTypeBase(
   reference: TypeExpressionIR,
   analysis: ProjectAnalysis,
@@ -224,12 +238,7 @@ function schemaForTypeBase(
     return schemaForType(reference.args[0], analysis, schemaKeys);
   }
   if (resolution.name === "nullable" && reference.args.length === 1) {
-    return {
-      anyOf: [
-        schemaForType(reference.args[0], analysis, schemaKeys),
-        { type: "null" },
-      ],
-    };
+    return nullableSchema(schemaForType(reference.args[0], analysis, schemaKeys));
   }
   throw new OpenApi32GenerationError(
     `Cannot generate OpenAPI schema for built-in type '${resolution.name}'`

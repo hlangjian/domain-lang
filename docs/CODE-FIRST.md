@@ -232,7 +232,9 @@ Builder rules:
 - `optional(schema)` marks an optional query/header/cookie parameter or optional
   request body; otherwise it is required
 - `nullable(schema)` allows JSON `null` but does not make a field optional;
-  generated TypeScript uses `T | null` and OpenAPI uses `anyOf` with `{ type: "null" }`
+  generated TypeScript uses `T | null`. OpenAPI merges `null` into the inline
+  schema's `type` array (for example `["string", "null"]`); `$ref` and composed
+  schemas use `anyOf` with `{ type: "null" }`
 - `request.cookies` maps to OpenAPI `in: cookie` parameters; names must be
   non-empty HTTP tokens (`DSL6022` otherwise)
 - `statusCode` accepts `number` or `"1XX"` … `"5XX"` (OpenAPI status ranges)

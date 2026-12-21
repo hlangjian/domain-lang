@@ -77,7 +77,9 @@ name `domain-lang` and resolve `dist` types. `test` depends on
   making a field/parameter optional. `optional(nullable(T))` is the explicit
   optional-and-nullable combination. It also works in list items, map values,
   union payloads, aliases (around scalar/model-like targets) and operation
-  results; OpenAPI uses `anyOf: [T, { type: "null" }]`.
+  results. OpenAPI adds `"null"` to the inline `type` array when possible
+  (scalars, object, list, map) and uses `anyOf: [T, { type: "null" }]` for
+  `$ref`/composed schemas.
 - `object()` is an arbitrary JSON object: `Record<string, unknown>` in Infer and
   generated TypeScript; OpenAPI `{ type: "object", additionalProperties: {} }`.
   Use `model()` for known fields.
