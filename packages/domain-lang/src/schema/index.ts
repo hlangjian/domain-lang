@@ -707,10 +707,34 @@ export interface BoundaryBuilder extends BoundaryOptions {
   readonly kind: "boundary";
 }
 
+function assertUniqueBoundaryExports(
+  boundary: Pick<BoundaryOptions, "name" | "exportedEvents" | "exportedApis">
+): void {
+  const exportedEvents = new Set<EventSchema<any, any>>();
+  for (const eventBuilder of boundary.exportedEvents ?? []) {
+    if (exportedEvents.has(eventBuilder)) {
+      throw new TypeError(
+        `defineBoundary '${boundary.name}': exported event '${eventBuilder.name}' is listed more than once`
+      );
+    }
+    exportedEvents.add(eventBuilder);
+  }
+  const exportedApis = new Set<ApiBuilder>();
+  for (const apiBuilder of boundary.exportedApis ?? []) {
+    if (exportedApis.has(apiBuilder)) {
+      throw new TypeError(
+        `defineBoundary '${boundary.name}': exported api '${apiBuilder.name}' is listed more than once`
+      );
+    }
+    exportedApis.add(apiBuilder);
+  }
+}
+
 export function defineBoundary(options: BoundaryOptions): BoundaryBuilder {
   if (!options.name.trim()) {
     throw new TypeError("defineBoundary: name must be non-empty");
   }
+  assertUniqueBoundaryExports(options);
   return { kind: "boundary", ...options };
 }
 
@@ -1288,6 +1312,7 @@ export function defineProgram(boundaries: readonly BoundaryBuilder[]): DomainPro
     }
   });
   for (const boundary of boundaries) {
+    assertUniqueBoundaryExports(boundary);
     for (const eventBuilder of boundary.exportedEvents ?? []) {
       if (!ids.has(eventBuilder)) {
         throw new TypeError(

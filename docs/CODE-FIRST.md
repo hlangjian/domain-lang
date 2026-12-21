@@ -262,6 +262,9 @@ const SalesBoundary = defineBoundary({
 - a boundary may export both integration events and APIs
 - public types are the union of types reachable from exported event and API signatures
 - exported APIs/events must be declared in one of that boundary's own modules
+- each exported API/event object may appear only once in its boundary export
+  list; duplicate entries are rejected by `defineBoundary` and revalidated by
+  `defineProgram` instead of producing inconsistent report counts
 - module boundary names are derived from the enclosing boundary, so modules do not carry a duplicate `boundary` string
 - an API not listed in `exportedApis` is not emitted by the built-in OpenAPI generator
 

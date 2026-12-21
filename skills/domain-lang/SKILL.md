@@ -87,7 +87,9 @@ name `domain-lang` and resolve `dist` types. `test` depends on
   exportedEvents, exportedApis })`; `defineModule` has no `boundary` field and
   `defineProgram(boundaries)` is the only top-level program input. `event(...)` has no `public` flag; models also have no
   `public` flag. One boundary may export multiple APIs (e.g. customer/admin),
-  generating separate OpenAPI files. Only exported APIs are generated.
+  generating separate OpenAPI files. Only exported APIs are generated. Duplicate
+  entries in a boundary's exported API/event lists are rejected rather than
+  leaking into report counts.
 - Security is API-scoped via `securityFilter(schemeObject, { endpoints, scopes?,
   accessToken? })`. Multiple filters on one endpoint are AND; uncovered
   endpoints are public. OIDC scopes are optional (empty means auth without extra
