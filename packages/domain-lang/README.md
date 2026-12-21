@@ -13,6 +13,7 @@ separate core/schema packages and no runtime dependencies.
 domain-lang check --schema model.ts
 domain-lang gen --schema model.ts --out generated --target typescript
 domain-lang openapi --schema model.ts --out generated-openapi --api-version 0.1.0
+domain-lang report --schema model.ts --out architecture
 ```
 
 The schema module default-exports a `DomainProgramIR` from `defineProgram`.
@@ -35,6 +36,7 @@ import {
   defineModule,
   defineProgram,
   endpoint,
+  generateArchitectureReport,
   generateOpenApi32,
   generateTypeScript,
   model,
@@ -66,6 +68,9 @@ Builder highlights:
   `defineProgram` auto-discovers declaration objects reachable from fields,
   union variants, list/map/optional/lazy and endpoint schemas. Different objects
   claiming the same declaration name in a module are always an error
+- `generateArchitectureReport(analysis)` emits `architecture.json` and
+  `architecture.md` with boundary surfaces, boundary dependency graph,
+  context-rich symbol dependencies, API/event catalogs and review signals
 
 See the repository [README](https://github.com/hlangjian/domain-lang#readme)
 and [code-first guide](https://github.com/hlangjian/domain-lang/blob/main/docs/CODE-FIRST.md)

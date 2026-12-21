@@ -1,6 +1,6 @@
 ---
 name: domain-lang
-description: Work on the domain-lang TypeScript-first repository: schema builders, Domain IR/analyzer, TypeScript generator, OpenAPI 3.2 generator, codegen CLI, incremental analysis, tests and release scripts.
+description: Work on the domain-lang TypeScript-first repository: schema builders, Domain IR/analyzer, TypeScript generator, OpenAPI 3.2 generator, architecture report, codegen CLI, incremental analysis, tests and release scripts.
 ---
 
 # domain-lang agent guide
@@ -13,10 +13,10 @@ Work from the repository root.
   - `src/schema/` — TypeScript builders (`model`, `enumeration`, `union`,
     `alias`, `service`, `endpoint`, `api`, ...) and `Infer`
   - `src/core/` — Domain IR, analyzer, incremental analyzer, TypeScript
-    generator, OpenAPI 3.2 generator
+    generator, OpenAPI 3.2 generator, architecture report
   - `src/cli.ts` — `domain-lang` CLI
-  - `test/` — all tests; `examples/` — TS examples and generated OpenAPI
-- `docs/` — code-first and OpenAPI notes and publishing.
+  - `test/` — all tests; `examples/` — TS examples, generated OpenAPI and architecture report
+- `docs/` — code-first, OpenAPI, architecture report notes and publishing.
 - `scripts/` — npm release checks.
 
 domain-lang is **TypeScript builder first**. There is no `.domain` DSL, LSP,
@@ -36,6 +36,7 @@ pnpm typecheck
 pnpm test
 pnpm check
 pnpm generate:api-openapi
+pnpm generate:architecture-report
 ```
 
 Direct CLI (after build):
@@ -44,6 +45,7 @@ Direct CLI (after build):
 node packages/domain-lang/dist/cli.js check --schema packages/domain-lang/examples/order-flow.ts
 node packages/domain-lang/dist/cli.js gen --schema packages/domain-lang/examples/order-flow.ts --out generated --target typescript
 node packages/domain-lang/dist/cli.js openapi --schema packages/domain-lang/examples/order-api.ts --out generated-openapi --api-version 0.1.0
+node packages/domain-lang/dist/cli.js report --schema packages/domain-lang/examples/order-flow.ts --out generated-architecture
 ```
 
 Turbo `typecheck` depends on `build` so examples can self-import the package
@@ -86,6 +88,11 @@ name `domain-lang` and resolve `dist` types. `test` depends on
   not a filesystem path; never show `.domain` as a file location.
 - `generateTypeScript` / `generateOpenApi32` are pure functions returning files;
   the CLI only adds file writing.
+- `generateArchitectureReport(analysis)` is deterministic and returns
+  `{ report, files }`; files are `architecture.json` and `architecture.md`.
+  Report facts use logical ids/module paths (no `.domain`) and never mutate the
+  model. Signals (`boundary-cycle`, `unexported-api`,
+  `duplicate-declaration-name`) are review candidates, not errors.
 - `generateOpenApi32` throws for shapes it cannot faithfully map (same-status
   response branches with different headers, mixed body/no-body, `Accept` /
   `Authorization` header params). Don't weaken this silently.
@@ -96,10 +103,12 @@ name `domain-lang` and resolve `dist` types. `test` depends on
 
 1. Edit `packages/domain-lang/src` and tests under `packages/domain-lang/test/`.
 2. If examples or the OpenAPI generator change, run `pnpm generate:api-openapi`.
-3. Run `pnpm build` and `pnpm check`.
-4. Keep `README.md`, `docs/CODE-FIRST.md`, `docs/OPENAPI-3.2-EXPERIMENT.md`
+3. If the report schema or examples change, run `pnpm generate:architecture-report`.
+4. Run `pnpm build` and `pnpm check`.
+5. Keep `README.md`, `docs/CODE-FIRST.md`, `docs/OPENAPI-3.2-EXPERIMENT.md`,
+   `docs/ARCHITECTURE-REPORT.md`
    accurate; no `.domain`/Langium claims and no references to removed packages.
-5. Clean `node_modules`, `dist`, `tmp`, `.turbo` when finishing a task.
+6. Clean `node_modules`, `dist`, `tmp`, `.turbo` when finishing a task.
 
 ## Current limitations / backlog
 

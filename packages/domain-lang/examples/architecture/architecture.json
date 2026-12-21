@@ -1,0 +1,635 @@
+{
+  "formatVersion": 1,
+  "summary": {
+    "boundaryCount": 2,
+    "moduleCount": 3,
+    "declarationCount": 23,
+    "typeCount": 21,
+    "endpointCount": 0,
+    "apiCount": 0,
+    "exportedApiCount": 0,
+    "exportedEventCount": 1,
+    "dependencyCount": 39,
+    "crossBoundaryDependencyCount": 3,
+    "diagnosticCount": 0,
+    "signalCount": 0
+  },
+  "boundaries": [
+    {
+      "name": "fulfillment",
+      "modules": [
+        "fulfillment/shipping"
+      ],
+      "exportedEvents": [],
+      "exportedApis": [],
+      "publicTypes": [],
+      "internalTypes": [
+        "fulfillment/shipping#ShipmentPlan",
+        "fulfillment/shipping#WarehouseId",
+        "fulfillment/shipping#WarehouseUnavailable"
+      ]
+    },
+    {
+      "name": "sales",
+      "modules": [
+        "sales/ordering",
+        "sales/pricing"
+      ],
+      "exportedEvents": [
+        "sales/ordering#OrderSubmitted"
+      ],
+      "exportedApis": [],
+      "publicTypes": [
+        "sales/ordering#CustomerId",
+        "sales/ordering#OrderChannel",
+        "sales/ordering#OrderId",
+        "sales/ordering#OrderLine",
+        "sales/ordering#OrderSubmitted",
+        "sales/ordering#Sku",
+        "sales/pricing#Currency",
+        "sales/pricing#Money"
+      ],
+      "internalTypes": [
+        "sales/ordering#Cancellation",
+        "sales/ordering#CustomerNotFound",
+        "sales/ordering#Order",
+        "sales/ordering#OrderConfirmation",
+        "sales/ordering#OrderLineDraft",
+        "sales/ordering#OrderStatus",
+        "sales/ordering#OutOfStock",
+        "sales/ordering#PaymentRequest",
+        "sales/ordering#PlaceOrderResult",
+        "sales/ordering#Placement"
+      ]
+    }
+  ],
+  "declarations": [
+    {
+      "id": "fulfillment/shipping#ShipmentPlan",
+      "name": "ShipmentPlan",
+      "kind": "model",
+      "module": "fulfillment/shipping",
+      "boundary": "fulfillment",
+      "public": false,
+      "inbound": 1,
+      "outbound": 3
+    },
+    {
+      "id": "fulfillment/shipping#ShipmentPlanning",
+      "name": "ShipmentPlanning",
+      "kind": "service",
+      "module": "fulfillment/shipping",
+      "boundary": "fulfillment",
+      "public": false,
+      "inbound": 0,
+      "outbound": 4
+    },
+    {
+      "id": "fulfillment/shipping#WarehouseId",
+      "name": "WarehouseId",
+      "kind": "typeAlias",
+      "module": "fulfillment/shipping",
+      "boundary": "fulfillment",
+      "public": false,
+      "inbound": 3,
+      "outbound": 0
+    },
+    {
+      "id": "fulfillment/shipping#WarehouseUnavailable",
+      "name": "WarehouseUnavailable",
+      "kind": "error",
+      "module": "fulfillment/shipping",
+      "boundary": "fulfillment",
+      "public": false,
+      "inbound": 1,
+      "outbound": 1
+    },
+    {
+      "id": "sales/ordering#Cancellation",
+      "name": "Cancellation",
+      "kind": "model",
+      "module": "sales/ordering",
+      "boundary": "sales",
+      "public": false,
+      "inbound": 1,
+      "outbound": 0
+    },
+    {
+      "id": "sales/ordering#CustomerId",
+      "name": "CustomerId",
+      "kind": "typeAlias",
+      "module": "sales/ordering",
+      "boundary": "sales",
+      "public": true,
+      "inbound": 4,
+      "outbound": 0
+    },
+    {
+      "id": "sales/ordering#CustomerNotFound",
+      "name": "CustomerNotFound",
+      "kind": "error",
+      "module": "sales/ordering",
+      "boundary": "sales",
+      "public": false,
+      "inbound": 2,
+      "outbound": 1
+    },
+    {
+      "id": "sales/ordering#Order",
+      "name": "Order",
+      "kind": "model",
+      "module": "sales/ordering",
+      "boundary": "sales",
+      "public": false,
+      "inbound": 0,
+      "outbound": 5
+    },
+    {
+      "id": "sales/ordering#OrderChannel",
+      "name": "OrderChannel",
+      "kind": "enum",
+      "module": "sales/ordering",
+      "boundary": "sales",
+      "public": true,
+      "inbound": 2,
+      "outbound": 0
+    },
+    {
+      "id": "sales/ordering#OrderConfirmation",
+      "name": "OrderConfirmation",
+      "kind": "model",
+      "module": "sales/ordering",
+      "boundary": "sales",
+      "public": false,
+      "inbound": 1,
+      "outbound": 2
+    },
+    {
+      "id": "sales/ordering#OrderId",
+      "name": "OrderId",
+      "kind": "typeAlias",
+      "module": "sales/ordering",
+      "boundary": "sales",
+      "public": true,
+      "inbound": 7,
+      "outbound": 0
+    },
+    {
+      "id": "sales/ordering#OrderLine",
+      "name": "OrderLine",
+      "kind": "model",
+      "module": "sales/ordering",
+      "boundary": "sales",
+      "public": true,
+      "inbound": 3,
+      "outbound": 2
+    },
+    {
+      "id": "sales/ordering#OrderLineDraft",
+      "name": "OrderLineDraft",
+      "kind": "model",
+      "module": "sales/ordering",
+      "boundary": "sales",
+      "public": false,
+      "inbound": 1,
+      "outbound": 1
+    },
+    {
+      "id": "sales/ordering#OrderPlacement",
+      "name": "OrderPlacement",
+      "kind": "service",
+      "module": "sales/ordering",
+      "boundary": "sales",
+      "public": false,
+      "inbound": 0,
+      "outbound": 7
+    },
+    {
+      "id": "sales/ordering#OrderStatus",
+      "name": "OrderStatus",
+      "kind": "union",
+      "module": "sales/ordering",
+      "boundary": "sales",
+      "public": false,
+      "inbound": 1,
+      "outbound": 2
+    },
+    {
+      "id": "sales/ordering#OrderSubmitted",
+      "name": "OrderSubmitted",
+      "kind": "event",
+      "module": "sales/ordering",
+      "boundary": "sales",
+      "public": true,
+      "inbound": 0,
+      "outbound": 5
+    },
+    {
+      "id": "sales/ordering#OutOfStock",
+      "name": "OutOfStock",
+      "kind": "error",
+      "module": "sales/ordering",
+      "boundary": "sales",
+      "public": false,
+      "inbound": 1,
+      "outbound": 1
+    },
+    {
+      "id": "sales/ordering#PaymentRequest",
+      "name": "PaymentRequest",
+      "kind": "model",
+      "module": "sales/ordering",
+      "boundary": "sales",
+      "public": false,
+      "inbound": 1,
+      "outbound": 2
+    },
+    {
+      "id": "sales/ordering#PlaceOrderResult",
+      "name": "PlaceOrderResult",
+      "kind": "union",
+      "module": "sales/ordering",
+      "boundary": "sales",
+      "public": false,
+      "inbound": 1,
+      "outbound": 2
+    },
+    {
+      "id": "sales/ordering#Placement",
+      "name": "Placement",
+      "kind": "model",
+      "module": "sales/ordering",
+      "boundary": "sales",
+      "public": false,
+      "inbound": 1,
+      "outbound": 0
+    },
+    {
+      "id": "sales/ordering#Sku",
+      "name": "Sku",
+      "kind": "typeAlias",
+      "module": "sales/ordering",
+      "boundary": "sales",
+      "public": true,
+      "inbound": 3,
+      "outbound": 0
+    },
+    {
+      "id": "sales/pricing#Currency",
+      "name": "Currency",
+      "kind": "enum",
+      "module": "sales/pricing",
+      "boundary": "sales",
+      "public": true,
+      "inbound": 1,
+      "outbound": 0
+    },
+    {
+      "id": "sales/pricing#Money",
+      "name": "Money",
+      "kind": "model",
+      "module": "sales/pricing",
+      "boundary": "sales",
+      "public": true,
+      "inbound": 4,
+      "outbound": 1
+    }
+  ],
+  "dependencies": [
+    {
+      "from": "fulfillment/shipping#ShipmentPlan",
+      "to": "fulfillment/shipping#WarehouseId",
+      "fromBoundary": "fulfillment",
+      "toBoundary": "fulfillment",
+      "kind": "field",
+      "location": "field:warehouseId"
+    },
+    {
+      "from": "fulfillment/shipping#ShipmentPlan",
+      "to": "sales/ordering#OrderId",
+      "fromBoundary": "fulfillment",
+      "toBoundary": "sales",
+      "kind": "field",
+      "location": "field:orderId"
+    },
+    {
+      "from": "fulfillment/shipping#ShipmentPlan",
+      "to": "sales/ordering#OrderLine",
+      "fromBoundary": "fulfillment",
+      "toBoundary": "sales",
+      "kind": "field",
+      "location": "field:lines"
+    },
+    {
+      "from": "fulfillment/shipping#ShipmentPlanning",
+      "to": "fulfillment/shipping#ShipmentPlan",
+      "fromBoundary": "fulfillment",
+      "toBoundary": "fulfillment",
+      "kind": "operationResult",
+      "location": "operation:planFor.result"
+    },
+    {
+      "from": "fulfillment/shipping#ShipmentPlanning",
+      "to": "fulfillment/shipping#WarehouseId",
+      "fromBoundary": "fulfillment",
+      "toBoundary": "fulfillment",
+      "kind": "operationParam",
+      "location": "operation:planFor.param:warehouseId"
+    },
+    {
+      "from": "fulfillment/shipping#ShipmentPlanning",
+      "to": "fulfillment/shipping#WarehouseUnavailable",
+      "fromBoundary": "fulfillment",
+      "toBoundary": "fulfillment",
+      "kind": "operationError",
+      "location": "operation:planFor.error:0"
+    },
+    {
+      "from": "fulfillment/shipping#ShipmentPlanning",
+      "to": "sales/ordering#OrderId",
+      "fromBoundary": "fulfillment",
+      "toBoundary": "sales",
+      "kind": "operationParam",
+      "location": "operation:planFor.param:orderId"
+    },
+    {
+      "from": "fulfillment/shipping#WarehouseUnavailable",
+      "to": "fulfillment/shipping#WarehouseId",
+      "fromBoundary": "fulfillment",
+      "toBoundary": "fulfillment",
+      "kind": "field",
+      "location": "field:warehouseId"
+    },
+    {
+      "from": "sales/ordering#CustomerNotFound",
+      "to": "sales/ordering#CustomerId",
+      "fromBoundary": "sales",
+      "toBoundary": "sales",
+      "kind": "field",
+      "location": "field:customerId"
+    },
+    {
+      "from": "sales/ordering#Order",
+      "to": "sales/ordering#CustomerId",
+      "fromBoundary": "sales",
+      "toBoundary": "sales",
+      "kind": "field",
+      "location": "field:customerId"
+    },
+    {
+      "from": "sales/ordering#Order",
+      "to": "sales/ordering#OrderChannel",
+      "fromBoundary": "sales",
+      "toBoundary": "sales",
+      "kind": "field",
+      "location": "field:channel"
+    },
+    {
+      "from": "sales/ordering#Order",
+      "to": "sales/ordering#OrderId",
+      "fromBoundary": "sales",
+      "toBoundary": "sales",
+      "kind": "field",
+      "location": "field:id"
+    },
+    {
+      "from": "sales/ordering#Order",
+      "to": "sales/ordering#OrderLine",
+      "fromBoundary": "sales",
+      "toBoundary": "sales",
+      "kind": "field",
+      "location": "field:lines"
+    },
+    {
+      "from": "sales/ordering#Order",
+      "to": "sales/ordering#OrderStatus",
+      "fromBoundary": "sales",
+      "toBoundary": "sales",
+      "kind": "field",
+      "location": "field:status"
+    },
+    {
+      "from": "sales/ordering#OrderConfirmation",
+      "to": "sales/ordering#OrderId",
+      "fromBoundary": "sales",
+      "toBoundary": "sales",
+      "kind": "field",
+      "location": "field:orderId"
+    },
+    {
+      "from": "sales/ordering#OrderConfirmation",
+      "to": "sales/pricing#Money",
+      "fromBoundary": "sales",
+      "toBoundary": "sales",
+      "kind": "field",
+      "location": "field:total"
+    },
+    {
+      "from": "sales/ordering#OrderLine",
+      "to": "sales/ordering#Sku",
+      "fromBoundary": "sales",
+      "toBoundary": "sales",
+      "kind": "field",
+      "location": "field:sku"
+    },
+    {
+      "from": "sales/ordering#OrderLine",
+      "to": "sales/pricing#Money",
+      "fromBoundary": "sales",
+      "toBoundary": "sales",
+      "kind": "field",
+      "location": "field:unitPrice"
+    },
+    {
+      "from": "sales/ordering#OrderLineDraft",
+      "to": "sales/ordering#Sku",
+      "fromBoundary": "sales",
+      "toBoundary": "sales",
+      "kind": "field",
+      "location": "field:sku"
+    },
+    {
+      "from": "sales/ordering#OrderPlacement",
+      "to": "sales/ordering#CustomerId",
+      "fromBoundary": "sales",
+      "toBoundary": "sales",
+      "kind": "operationParam",
+      "location": "operation:placeOrder.param:customerId"
+    },
+    {
+      "from": "sales/ordering#OrderPlacement",
+      "to": "sales/ordering#CustomerNotFound",
+      "fromBoundary": "sales",
+      "toBoundary": "sales",
+      "kind": "operationError",
+      "location": "operation:cancelOrder.error:0"
+    },
+    {
+      "from": "sales/ordering#OrderPlacement",
+      "to": "sales/ordering#CustomerNotFound",
+      "fromBoundary": "sales",
+      "toBoundary": "sales",
+      "kind": "operationError",
+      "location": "operation:placeOrder.error:0"
+    },
+    {
+      "from": "sales/ordering#OrderPlacement",
+      "to": "sales/ordering#OrderId",
+      "fromBoundary": "sales",
+      "toBoundary": "sales",
+      "kind": "operationParam",
+      "location": "operation:cancelOrder.param:orderId"
+    },
+    {
+      "from": "sales/ordering#OrderPlacement",
+      "to": "sales/ordering#OrderLineDraft",
+      "fromBoundary": "sales",
+      "toBoundary": "sales",
+      "kind": "operationParam",
+      "location": "operation:placeOrder.param:lines"
+    },
+    {
+      "from": "sales/ordering#OrderPlacement",
+      "to": "sales/ordering#OutOfStock",
+      "fromBoundary": "sales",
+      "toBoundary": "sales",
+      "kind": "operationError",
+      "location": "operation:placeOrder.error:1"
+    },
+    {
+      "from": "sales/ordering#OrderPlacement",
+      "to": "sales/ordering#PlaceOrderResult",
+      "fromBoundary": "sales",
+      "toBoundary": "sales",
+      "kind": "operationResult",
+      "location": "operation:placeOrder.result"
+    },
+    {
+      "from": "sales/ordering#OrderStatus",
+      "to": "sales/ordering#Cancellation",
+      "fromBoundary": "sales",
+      "toBoundary": "sales",
+      "kind": "variantPayload",
+      "location": "variant:Cancelled"
+    },
+    {
+      "from": "sales/ordering#OrderStatus",
+      "to": "sales/ordering#Placement",
+      "fromBoundary": "sales",
+      "toBoundary": "sales",
+      "kind": "variantPayload",
+      "location": "variant:Placed"
+    },
+    {
+      "from": "sales/ordering#OrderSubmitted",
+      "to": "sales/ordering#CustomerId",
+      "fromBoundary": "sales",
+      "toBoundary": "sales",
+      "kind": "field",
+      "location": "field:customerId"
+    },
+    {
+      "from": "sales/ordering#OrderSubmitted",
+      "to": "sales/ordering#OrderChannel",
+      "fromBoundary": "sales",
+      "toBoundary": "sales",
+      "kind": "field",
+      "location": "field:channel"
+    },
+    {
+      "from": "sales/ordering#OrderSubmitted",
+      "to": "sales/ordering#OrderId",
+      "fromBoundary": "sales",
+      "toBoundary": "sales",
+      "kind": "field",
+      "location": "field:orderId"
+    },
+    {
+      "from": "sales/ordering#OrderSubmitted",
+      "to": "sales/ordering#OrderLine",
+      "fromBoundary": "sales",
+      "toBoundary": "sales",
+      "kind": "field",
+      "location": "field:lines"
+    },
+    {
+      "from": "sales/ordering#OrderSubmitted",
+      "to": "sales/pricing#Money",
+      "fromBoundary": "sales",
+      "toBoundary": "sales",
+      "kind": "field",
+      "location": "field:total"
+    },
+    {
+      "from": "sales/ordering#OutOfStock",
+      "to": "sales/ordering#Sku",
+      "fromBoundary": "sales",
+      "toBoundary": "sales",
+      "kind": "field",
+      "location": "field:sku"
+    },
+    {
+      "from": "sales/ordering#PaymentRequest",
+      "to": "sales/ordering#OrderId",
+      "fromBoundary": "sales",
+      "toBoundary": "sales",
+      "kind": "field",
+      "location": "field:orderId"
+    },
+    {
+      "from": "sales/ordering#PaymentRequest",
+      "to": "sales/pricing#Money",
+      "fromBoundary": "sales",
+      "toBoundary": "sales",
+      "kind": "field",
+      "location": "field:amount"
+    },
+    {
+      "from": "sales/ordering#PlaceOrderResult",
+      "to": "sales/ordering#OrderConfirmation",
+      "fromBoundary": "sales",
+      "toBoundary": "sales",
+      "kind": "variantPayload",
+      "location": "variant:Confirmed"
+    },
+    {
+      "from": "sales/ordering#PlaceOrderResult",
+      "to": "sales/ordering#PaymentRequest",
+      "fromBoundary": "sales",
+      "toBoundary": "sales",
+      "kind": "variantPayload",
+      "location": "variant:AwaitingPayment"
+    },
+    {
+      "from": "sales/pricing#Money",
+      "to": "sales/pricing#Currency",
+      "fromBoundary": "sales",
+      "toBoundary": "sales",
+      "kind": "field",
+      "location": "field:currency"
+    }
+  ],
+  "boundaryEdges": [
+    {
+      "from": "fulfillment",
+      "to": "sales",
+      "referenceCount": 3,
+      "viaEvents": [
+        "sales/ordering#OrderSubmitted"
+      ],
+      "viaApis": []
+    }
+  ],
+  "apis": [],
+  "events": [
+    {
+      "id": "sales/ordering#OrderSubmitted",
+      "name": "OrderSubmitted",
+      "boundary": "sales",
+      "module": "sales/ordering",
+      "exported": true
+    }
+  ],
+  "signals": [],
+  "diagnostics": []
+}

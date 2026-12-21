@@ -4,6 +4,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import {
+  generateArchitectureReport,
   generateOpenApi32,
   generateTypeScript,
   loadGenerator,
@@ -30,6 +31,7 @@ function usage(): string {
     "  domain-lang gen --schema model.ts --out generated [--target typescript] [--json]",
     "  domain-lang gen --schema model.ts --out generated --generator my-generator.ts [--json]",
     "  domain-lang openapi --schema model.ts --out openapi [--api-version 0.1.0] [--json]",
+    "  domain-lang report --schema model.ts --out architecture [--json]",
   ].join("\n");
 }
 
@@ -216,6 +218,48 @@ export async function runCli(argv: string[], io: CliIO = defaultIO): Promise<num
       }, null, 2));
     } else {
       io.stdout(`Generated ${files.length} OpenAPI 3.2 documents in ${absoluteOut}`);
+    }
+    return 0;
+  }
+
+  if (command === "report") {
+    const outDir = parsed.values.out ? String(parsed.values.out) : undefined;
+    if (!outDir) {
+      io.stderr("Missing required option --out");
+      return 2;
+    }
+    let generated;
+    try {
+      generated = generateArchitectureReport(analysis);
+    } catch (error) {
+      io.stderr(error instanceof Error ? error.message : String(error));
+      return 2;
+    }
+    const absoluteOut = resolve(outDir);
+    rmSync(absoluteOut, { recursive: true, force: true });
+    for (const file of generated.files) {
+      const destination = resolve(absoluteOut, file.path);
+      if (!destination.startsWith(absoluteOut)) {
+        throw new Error(`Generator attempted to write outside output directory: ${file.path}`);
+      }
+      mkdirSync(dirname(destination), { recursive: true });
+      writeFileSync(destination, file.content, "utf8");
+    }
+    if (json) {
+      io.stdout(JSON.stringify({
+        ok: true,
+        outDir: absoluteOut,
+        generator: "architecture",
+        files: generated.files.map(file => ({
+          path: file.path,
+          bytes: Buffer.byteLength(file.content),
+        })),
+        summary: generated.report.summary,
+      }, null, 2));
+    } else {
+      io.stdout(
+        `Generated architecture report in ${absoluteOut} (${generated.report.summary.diagnosticCount} diagnostics)`
+      );
     }
     return 0;
   }
