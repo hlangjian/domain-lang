@@ -279,6 +279,21 @@ export function optional<T extends Schema<any>>(
   return { kind: "optional", name: "optional", item, metadata: normalizeMetadata(options) };
 }
 
+export interface NullableSchema<T extends Schema<any>>
+  extends Schema<Infer<T> | null>, SchemaMetadata<Infer<T> | null> {
+  readonly kind: "nullable";
+  readonly name: string;
+  readonly item: T;
+  readonly metadata: SchemaMetadata<Infer<T> | null>;
+}
+
+export function nullable<T extends Schema<any>>(
+  item: T,
+  options: SchemaMetadata<Infer<T> | null> = {}
+): NullableSchema<T> {
+  return { kind: "nullable", name: "nullable", item, metadata: normalizeMetadata(options) };
+}
+
 export interface ListSchema<T extends Schema<any>>
   extends Schema<Array<Infer<T>>>, SchemaMetadata<Array<Infer<T>>, ArrayConstraints> {
   readonly kind: "list";
@@ -829,6 +844,13 @@ function toTypeExpression(
         context,
         ...metadataField,
       };
+    case "nullable":
+      return {
+        name: "nullable",
+        args: [build((schema as NullableSchema<any>).item, "typeArgument")],
+        context,
+        ...metadataField,
+      };
     case "list":
       return {
         name: "list",
@@ -1112,6 +1134,8 @@ function schemaChildren(schema: Schema<any>): Schema<any>[] {
   switch (schema.kind) {
     case "optional":
       return [(schema as OptionalSchema<any>).item];
+    case "nullable":
+      return [(schema as NullableSchema<any>).item];
     case "list":
       return [(schema as ListSchema<any>).item];
     case "map": {

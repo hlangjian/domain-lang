@@ -43,7 +43,7 @@ import {
 ## Features
 
 - TypeScript builders for models, enums, closed unions, events, errors,
-  services, type aliases, lists, maps, optional fields and lazy refs
+  services, type aliases, lists, maps, optional fields, nullable values and lazy refs
 - Independent `endpoint` and `api` builders for HTTP API contracts
 - Schema constructors take typed metadata/constraints directly:
   descriptions, examples, defaults, deprecation and custom annotations

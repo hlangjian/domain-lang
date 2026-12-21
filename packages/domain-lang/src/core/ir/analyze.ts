@@ -108,6 +108,7 @@ export const BUILTIN_TYPES = new Set([
   "list",
   "map",
   "optional",
+  "nullable",
 ]);
 
 export const BUILTIN_SCALARS = new Set([
@@ -144,6 +145,7 @@ export const BUILTIN_ARITY: Readonly<Record<string, number>> = {
   list: 1,
   optional: 1,
   map: 2,
+  nullable: 1,
 };
 
 export function normalizeProjectPath(input: string): string {
@@ -906,7 +908,16 @@ export function validateModule(
         break;
       }
       case "typeAlias": {
-        const target = resolvedTypes.get(declaration.target);
+        let targetRef = declaration.target;
+        let target = resolvedTypes.get(targetRef);
+        while (
+          target?.kind === "builtin" &&
+          target.name === "nullable" &&
+          targetRef.args.length === 1
+        ) {
+          targetRef = targetRef.args[0];
+          target = resolvedTypes.get(targetRef);
+        }
         let allowed = false;
         if (target?.kind === "builtin") {
           allowed = BUILTIN_SCALARS.has(target.name);

@@ -73,6 +73,11 @@ name `domain-lang` and resolve `dist` types. `test` depends on
 - `alias` is the builder name (`typeAlias` was renamed).
 - `optional(schema)` means optional query/header/cookie parameter or optional
   request body; otherwise required.
+- `nullable(schema)` means the JSON value can be `null` (`T | null`), without
+  making a field/parameter optional. `optional(nullable(T))` is the explicit
+  optional-and-nullable combination. It also works in list items, map values,
+  union payloads, aliases (around scalar/model-like targets) and operation
+  results; OpenAPI uses `anyOf: [T, { type: "null" }]`.
 - `object()` is an arbitrary JSON object: `Record<string, unknown>` in Infer and
   generated TypeScript; OpenAPI `{ type: "object", additionalProperties: {} }`.
   Use `model()` for known fields.
@@ -162,8 +167,6 @@ name `domain-lang` and resolve `dist` types. `test` depends on
   branch names are never used as descriptions. Generated-code wire serialization
   choices (e.g. `Map` versus JSON object) belong to generators, not to core IR
   semantics.
-- `nullable(T)` is not modeled yet. `object()` covers arbitrary JSON objects,
-  not arbitrary top-level JSON values (arrays/scalars).
 - `long` is a string in `Infer`, generated TypeScript and OpenAPI (format
   `int64`), matching the JSON-safe wire representation; `decimal` is string.
 

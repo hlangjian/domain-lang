@@ -166,6 +166,9 @@ function tsType(ref: TypeExpressionIR, ctx: GenerationContext): string {
   if (name === "map" && ref.args.length === 2) {
     return `Map<${tsType(ref.args[0], ctx)}, ${tsType(ref.args[1], ctx)}>`;
   }
+  if (name === "nullable" && ref.args.length === 1) {
+    return `${tsType(ref.args[0], ctx)} | null`;
+  }
   if (name === "optional" && ref.args.length === 1) {
     return `${tsType(ref.args[0], ctx)} | undefined`;
   }

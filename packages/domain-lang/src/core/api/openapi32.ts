@@ -151,6 +151,11 @@ function schemaTypeForReference(
   if (resolution.kind === "builtin") {
     if (resolution.name === "list") return "array";
     if (resolution.name === "map") return "object";
+    if (resolution.name === "nullable") {
+      return reference.args[0]
+        ? schemaTypeForReference(reference.args[0], analysis, seenSymbols)
+        : undefined;
+    }
     if (resolution.name === "optional") {
       return reference.args[0]
         ? schemaTypeForReference(reference.args[0], analysis, seenSymbols)
@@ -217,6 +222,14 @@ function schemaForTypeBase(
   }
   if (resolution.name === "optional" && reference.args.length === 1) {
     return schemaForType(reference.args[0], analysis, schemaKeys);
+  }
+  if (resolution.name === "nullable" && reference.args.length === 1) {
+    return {
+      anyOf: [
+        schemaForType(reference.args[0], analysis, schemaKeys),
+        { type: "null" },
+      ],
+    };
   }
   throw new OpenApi32GenerationError(
     `Cannot generate OpenAPI schema for built-in type '${resolution.name}'`

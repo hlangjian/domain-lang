@@ -48,6 +48,8 @@ type Order = Infer<typeof Order>;
 - `model(name, fields, options?)`, `error(...)`, `event(...)`, `enumeration(...)`
 - `union(name, { Variant: variant(payload?) })`
 - `list(item, metadata?)`, `map(key, value, metadata?)`, `optional(item, metadata?)`, `lazy(get, metadata?)`
+- `nullable(item, metadata?)` — required `T | null`; `optional(nullable(T))`
+  combines an optional field with an explicit null value
 - `service(name, { operationName: operation({ params, result, errors? }) })`
 - `endpoint(path, { name, method, request?, responses, ...metadata })`
 - `api({ name, endpoints, securityFilters, ...metadata })`
@@ -229,6 +231,8 @@ Builder rules:
 - `request.path` schemas match the `{name}` placeholders in the path
 - `optional(schema)` marks an optional query/header/cookie parameter or optional
   request body; otherwise it is required
+- `nullable(schema)` allows JSON `null` but does not make a field optional;
+  generated TypeScript uses `T | null` and OpenAPI uses `anyOf` with `{ type: "null" }`
 - `request.cookies` maps to OpenAPI `in: cookie` parameters; names must be
   non-empty HTTP tokens (`DSL6022` otherwise)
 - `statusCode` accepts `number` or `"1XX"` … `"5XX"` (OpenAPI status ranges)
