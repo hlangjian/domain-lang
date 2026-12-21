@@ -46,67 +46,73 @@ const html = renderArchitectureViewerHtml(report);
 `buildArchitectureGraph(report)` exposes the browser projection separately from
 the detailed report. `architecture.json` remains the full fact source.
 
-## Granularity and navigation
+## Recursive views (galaxy model)
 
-The toolbar has a **Boundaries / Modules / Declarations** granularity control.
-Boundary and module nodes are clickable drill-down points.
+The viewer follows a recursive zoom model. At any level only the immediate
+children of the current scope are drawn. Descendants contribute to aggregated
+counts/edges but are not rendered until you drill into them.
 
-### Boundaries
+```text
+Universe (all boundaries)
+  └─ Boundary
+       └─ Modules
+            └─ Declarations and APIs
+```
 
-- One glowing body per boundary, arranged on a 3D ring
-- Ringed "planet" styling plus a faint orbital guide and travelling glint
+There is no toolbar switch from the universe directly to all declarations.
+The path is navigated by clicking a boundary, then a module. Breadcrumb steps
+and the `Up to ...` button move back one level.
+
+### Universe → Boundaries
+
+- Only boundary bodies are visible, arranged on a 3D ring
+- Ringed "planet" styling plus a faint orbital guide and a fixed glint
 - Labels: boundary name, module count, public-type count; signal counts are
   shown in the inspector and as an additional label line when present
 - Curved links from `report.boundaryEdges`, with reference count and
   event/API classification in the hover tooltip
-- Click a boundary to move to its **Module** orbit
+- Click a boundary to enter that boundary's **Module orbit**
 
-### Modules
+### Boundary → Modules
 
-- Module bodies arranged on an orbit; select **Modules** while no boundary is
-  selected to see all modules across boundaries
+- Only the modules belonging to the selected boundary are visible
 - Faint orbit guide ring makes the spatial layout easier to read
-- Edges aggregate declaration dependencies into module→module references and
-  show the summed reference count
-- Click a module to move to its **Declaration** constellation
-- When inside a boundary, the inspector shows boundary facts and signals
+- Edges aggregate descendant declaration dependencies into module→module
+  references and show the summed reference count
+- No declarations are drawn at this level
+- Click a module to enter its **Declaration constellation**
+- The inspector shows boundary facts and signals
 
-### Declarations
+### Module → Declarations
 
-- Declaration and API bodies grouped into module clusters on a 3D ellipse
-- Each cluster gets its own faint colored guide ring
+- Only declarations and APIs of the selected module are visible, grouped into
+  one 3D cluster with a faint module-colored guide ring
 - Public declaration nodes and exported API nodes get an extra glow ring
 - Labels avoid each other; internal nodes still show their name on hover
-- Edges aggregate `declaration-dependency` graph edges
+- Edges aggregate `declaration-dependency` graph edges within that module
 - Edge colors blend their endpoint module colors; related edges brighten on
   hover and unrelated nodes/edges recede
-- At boundary scope, cross-module edges are shown by default; disable
-  `Cross-module deps` to include intra-module links. Inside a module scope,
-  intra-module dependencies are always shown
 - `Public only` hides internal declarations and unexported APIs
-- Search highlights matching declarations/APIs; at boundary level it matches
-  boundary names and their contents; at module level it matches module paths
+- Search filters/highlights matching declarations/APIs and updates the caption
+  with `matched/total` counts
 - Click a declaration/API for an inspector with boundary/module, public state,
   reference counts, relation kinds and API endpoint/security details
-- Breadcrumb shows `All / boundary / module`; clicking a crumb changes scope
+- Breadcrumb shows `All / boundary / module`; clicking a crumb or the
+  `Up to modules` button returns one level
 
 ### 3D interaction
 
+- The scene is static: no automatic camera rotation, moving particles or
+  animated guide glints. It redraws only after interaction.
 - Drag to orbit the camera (yaw and pitch)
-- Scroll to zoom
+- Scroll or use `+` / `−` to zoom; `Reset` restores the camera
 - Double-click the canvas to reset camera orientation
-- The scene auto-rotates after a short idle period; disabled when the system
-  requests reduced motion; the `Orbit` checkbox toggles it manually
-- `+` / `−` zoom buttons, `Reset` restores the camera; the wheel and
-  double-click still work
 - Hovering a node highlights its neighborhood; moving the pointer away restores
   the full scene
 - `Esc` clears the selected node
-- Luminous particles with fading trails travel along edge curves to show
-  direction
-- Depth fades distant nodes slightly; starfield twinkles and a guide glint
-  moves around the orbit
-- Searching updates the caption with `matched/total` counts
+- Direction is indicated by static arrowheads and small fixed highlights on
+  edge curves
+- Depth fades distant nodes slightly
 - Deep links:
   - `index.html#boundary=sales` opens the module orbit for `sales`
   - `index.html#module=sales%2Fordering` opens the declaration constellation

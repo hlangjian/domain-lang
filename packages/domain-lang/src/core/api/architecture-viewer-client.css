@@ -139,34 +139,6 @@ h1 {
   font-size: 11px;
 }
 
-.granularity {
-  display: inline-flex;
-  padding: 3px;
-  border: 1px solid rgba(87, 105, 163, 0.45);
-  border-radius: 9px;
-  background: rgba(6, 12, 29, 0.75);
-}
-
-.granularity button {
-  padding: 5px 9px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: #8da0c7;
-  cursor: pointer;
-  font-size: 11px;
-}
-
-.granularity button:hover {
-  color: #e0e7ff;
-}
-
-.granularity button.active {
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.78), rgba(56, 189, 248, 0.45));
-  color: white;
-  box-shadow: 0 0 18px rgba(99, 102, 241, 0.25);
-}
-
 .search-box {
   display: flex;
   align-items: center;
@@ -366,21 +338,6 @@ button:disabled {
   border-color: rgba(129, 140, 248, 0.5);
   background: rgba(79, 70, 229, 0.2);
   color: #f1f5ff;
-}
-
-.spin-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 5px;
-  color: #91a6ce;
-  cursor: pointer;
-  font-size: 10px;
-  user-select: none;
-}
-
-.spin-toggle input {
-  accent-color: #818cf8;
 }
 
 .inspector {

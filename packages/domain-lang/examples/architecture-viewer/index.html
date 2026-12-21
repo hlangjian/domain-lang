@@ -145,34 +145,6 @@ h1 {
   font-size: 11px;
 }
 
-.granularity {
-  display: inline-flex;
-  padding: 3px;
-  border: 1px solid rgba(87, 105, 163, 0.45);
-  border-radius: 9px;
-  background: rgba(6, 12, 29, 0.75);
-}
-
-.granularity button {
-  padding: 5px 9px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: #8da0c7;
-  cursor: pointer;
-  font-size: 11px;
-}
-
-.granularity button:hover {
-  color: #e0e7ff;
-}
-
-.granularity button.active {
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.78), rgba(56, 189, 248, 0.45));
-  color: white;
-  box-shadow: 0 0 18px rgba(99, 102, 241, 0.25);
-}
-
 .search-box {
   display: flex;
   align-items: center;
@@ -372,21 +344,6 @@ button:disabled {
   border-color: rgba(129, 140, 248, 0.5);
   background: rgba(79, 70, 229, 0.2);
   color: #f1f5ff;
-}
-
-.spin-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 5px;
-  color: #91a6ce;
-  cursor: pointer;
-  font-size: 10px;
-  user-select: none;
-}
-
-.spin-toggle input {
-  accent-color: #818cf8;
 }
 
 .inspector {
@@ -653,9 +610,7 @@ button:disabled {
     selected: null,
     hovered: null,
     query: "",
-    publicOnly: false,
-    crossModuleOnly: true,
-    autoRotate: true
+    publicOnly: false
   };
 
   var initialHash = "";
@@ -690,14 +645,8 @@ button:disabled {
     '<section class="toolbar" aria-label="Viewer controls">',
     '  <nav class="breadcrumb" id="breadcrumb" aria-label="Breadcrumb"></nav>',
     '  <div class="controls">',
-    '    <div class="granularity" id="granularity" role="group" aria-label="Granularity">',
-    '      <button type="button" data-level="boundary">Boundaries</button>',
-    '      <button type="button" data-level="module">Modules</button>',
-    '      <button type="button" data-level="declaration">Declarations</button>',
-    "    </div>",
     '    <label class="search-box"><span>Find</span><input id="search" type="search" placeholder="Search nodes" autocomplete="off"></label>',
     '    <label class="check"><input id="public-only" type="checkbox"> Public only</label>',
-    '    <label class="check"><input id="cross-module-only" type="checkbox" checked> Cross-module deps</label>',
     '    <button id="back" type="button" class="back">All boundaries</button>',
     "  </div>",
     "</section>",
@@ -711,25 +660,19 @@ button:disabled {
     '      <button id="zoom-in" type="button" title="Zoom in" aria-label="Zoom in">+</button>',
     '      <button id="zoom-out" type="button" title="Zoom out" aria-label="Zoom out">−</button>',
     '      <button id="reset-view" type="button" title="Reset camera">Reset</button>',
-    '      <label class="spin-toggle" title="Auto-rotate when idle"><input id="auto-rotate" type="checkbox" checked> Orbit</label>',
     "    </div>",
     "  </section>",
     '  <aside class="inspector" id="inspector" aria-label="Details"></aside>',
     "</main>",
-    '<footer class="footer">Drag to orbit · scroll or buttons to zoom · click a node · Esc clears selection. Read-only static preview; all data is embedded.</footer>'
+    '<footer class="footer">Static 3D scene · drag to orbit · scroll or buttons to zoom · click a node to descend · Esc clears selection.</footer>'
   ].join("\n");
   app.classList.add("architecture-app");
   app.innerHTML = appMarkup;
 
   var summaryElement = document.getElementById("summary");
   var breadcrumbElement = document.getElementById("breadcrumb");
-  var granularityElement = document.getElementById("granularity");
-  var levelButtons = Array.prototype.slice.call(
-    granularityElement.querySelectorAll("button[data-level]")
-  );
   var searchInput = document.getElementById("search");
   var publicOnlyInput = document.getElementById("public-only");
-  var crossModuleOnlyInput = document.getElementById("cross-module-only");
   var backButton = document.getElementById("back");
   var canvasPane = document.getElementById("canvas-pane");
   var canvas = document.getElementById("scene-canvas");
@@ -738,7 +681,6 @@ button:disabled {
   var zoomInButton = document.getElementById("zoom-in");
   var zoomOutButton = document.getElementById("zoom-out");
   var resetViewButton = document.getElementById("reset-view");
-  var autoRotateInput = document.getElementById("auto-rotate");
   var inspector = document.getElementById("inspector");
   var ctx = canvas ? canvas.getContext("2d") : null;
 
@@ -751,12 +693,7 @@ button:disabled {
   var projectedNodes = [];
   var labelBoxes = [];
   var dragState = null;
-  var lastInteraction = 0;
-  var lastFrameTime = 0;
-  var prefersReducedMotion =
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (prefersReducedMotion) state.autoRotate = false;
+  var drawPending = false;
 
   function html(tag, className, text) {
     var element = document.createElement(tag);
@@ -925,18 +862,9 @@ button:disabled {
     render();
   }
 
-  function setLevel(level) {
-    if (level === "boundary") {
-      state.boundary = null;
-      state.module = null;
-    } else if (level === "module") {
-      state.module = null;
-    }
-    state.level = level;
-    clearQueryAndSelection();
-    updateLocationHash();
-    resetCamera();
-    render();
+  function goUpOneLevel() {
+    if (state.module) focusBoundary(state.boundary);
+    else if (state.boundary) showBoundaryOverview();
   }
 
   function boundarySignalCount(name) {
@@ -1023,11 +951,6 @@ button:disabled {
     var visibleEdges = graph.edges.filter(function (edge) {
       if (edge.kind !== "declaration-dependency") return false;
       if (!visibleIds.has(edge.from) || !visibleIds.has(edge.to)) return false;
-      if (state.crossModuleOnly && !state.module) {
-        var from = nodeById.get(edge.from);
-        var to = nodeById.get(edge.to);
-        if (from && to && from.module === to.module) return false;
-      }
       return true;
     });
     return { nodes: visible, edges: visibleEdges };
@@ -1186,6 +1109,7 @@ button:disabled {
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     stars = makeStars(width, height);
+    scheduleDraw();
   }
 
   function projectWorld(point) {
@@ -1221,12 +1145,12 @@ button:disabled {
     return !state.query || node.searchText.indexOf(state.query) >= 0;
   }
 
-  function drawStars(time) {
+  function drawStars() {
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     for (var index = 0; index < stars.length; index++) {
       var star = stars[index];
-      var twinkle = 0.72 + 0.28 * Math.sin(time * 0.00035 + star.phase);
+      var twinkle = 0.8 + 0.2 * Math.sin(star.phase + 1.3);
       ctx.fillStyle = "rgba(190, 215, 255, " + (star.alpha * twinkle) + ")";
       ctx.beginPath();
       ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
@@ -1235,7 +1159,7 @@ button:disabled {
     ctx.restore();
   }
 
-  function drawGuides(time) {
+  function drawGuides() {
     if (!scene || !scene.guides) return;
     scene.guides.forEach(function (guide, guideIndex) {
       var segments = 72;
@@ -1255,7 +1179,7 @@ button:disabled {
       }
       ctx.stroke();
 
-      var glintAngle = time * 0.00012 * (guideIndex % 2 === 0 ? 1 : -1) + guideIndex;
+      var glintAngle = guideIndex * 1.7 + 0.65;
       var glintPoint = projectWorld({
         x: guide.center.x + Math.cos(glintAngle) * guide.radius,
         y: guide.center.y,
@@ -1290,7 +1214,7 @@ button:disabled {
     ctx.restore();
   }
 
-  function drawEdge(edge, time) {
+  function drawEdge(edge) {
     var fromNode = scene.nodeById.get(edge.from);
     var toNode = scene.nodeById.get(edge.to);
     var matches = !state.query || (nodeMatches(fromNode) && nodeMatches(toNode));
@@ -1342,7 +1266,7 @@ button:disabled {
     ctx.restore();
 
     if (matches && alpha > 0.18) {
-      var particleT = (time * 0.000055 + (hashString(edge.id) % 1000) / 1000) % 1;
+      var particleT = 0.35 + (hashString(edge.id) % 500) / 1000;
       var particleWorld = quadraticPoint(
         edge.fromPoint,
         edge.control,
@@ -1543,11 +1467,11 @@ button:disabled {
     ctx.restore();
   }
 
-  function drawScene(time) {
+  function drawScene() {
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
-    drawStars(time);
+    drawStars();
     if (!scene || scene.nodes.length === 0) {
       ctx.fillStyle = "rgba(148, 163, 184, 0.9)";
       ctx.font = "500 14px Inter, ui-sans-serif, system-ui, sans-serif";
@@ -1556,7 +1480,7 @@ button:disabled {
       projectedNodes = [];
       return;
     }
-    drawGuides(time);
+    drawGuides();
 
     var projectedById = new Map();
     projectedNodes = scene.nodes.map(function (node) {
@@ -1594,7 +1518,7 @@ button:disabled {
         ((projectedById.get(right.to) || {}).depth || 0);
       return rightDepth - leftDepth;
     });
-    sortedEdges.forEach(function (edge) { drawEdge(edge, time); });
+    sortedEdges.forEach(function (edge) { drawEdge(edge); });
 
     var sortedNodes = projectedNodes.slice().sort(function (left, right) {
       return right.depth - left.depth;
@@ -1678,6 +1602,7 @@ button:disabled {
     } else {
       state.selected = node.id;
       renderInspector();
+      scheduleDraw();
     }
   }
 
@@ -1690,12 +1615,6 @@ button:disabled {
       "<span><strong>" + summary.crossBoundaryDependencyCount + "</strong> cross-boundary refs</span>",
       "<span><strong>" + summary.signalCount + "</strong> signals</span>"
     ].join("");
-
-    levelButtons.forEach(function (button) {
-      var active = button.dataset.level === state.level;
-      button.classList.toggle("active", active);
-      button.setAttribute("aria-pressed", active ? "true" : "false");
-    });
 
     breadcrumbElement.replaceChildren();
     if (state.level === "boundary" && !state.boundary) {
@@ -1715,10 +1634,6 @@ button:disabled {
       if (state.module) {
         addTo(breadcrumbElement, html("span", "crumb-separator", "/"));
         addTo(breadcrumbElement, html("span", "crumb-current", state.module));
-      } else if (!state.boundary) {
-        addTo(breadcrumbElement, html("span", "crumb-separator", "/"));
-        addTo(breadcrumbElement, html("span", "crumb-current",
-          state.level === "module" ? "All modules" : "All declarations"));
       }
     }
 
@@ -1728,10 +1643,12 @@ button:disabled {
         ? "Search modules"
         : "Search declarations and APIs";
     publicOnlyInput.disabled = state.level !== "declaration";
-    crossModuleOnlyInput.disabled = state.level !== "declaration" || Boolean(state.module);
-    crossModuleOnlyInput.checked = state.crossModuleOnly && !state.module;
     backButton.disabled = !state.boundary;
-    backButton.textContent = "All boundaries";
+    backButton.textContent = state.module
+      ? "Up to modules"
+      : state.boundary
+        ? "Up to boundaries"
+        : "All boundaries";
   }
 
   function updateCaption() {
@@ -1893,17 +1810,16 @@ button:disabled {
     updateChrome();
     updateCaption();
     renderInspector();
+    scheduleDraw();
   }
 
-  function animate(time) {
-    var dt = lastFrameTime ? Math.min(0.05, (time - lastFrameTime) / 1000) : 0;
-    lastFrameTime = time;
-    var now = performance.now();
-    if (!dragState && state.autoRotate && state.hovered === null && now - lastInteraction > 1800) {
-      camera.yaw += dt * 0.075;
-    }
-    drawScene(time);
-    window.requestAnimationFrame(animate);
+  function scheduleDraw() {
+    if (drawPending) return;
+    drawPending = true;
+    window.requestAnimationFrame(function () {
+      drawPending = false;
+      drawScene();
+    });
   }
 
   function handlePointerDown(event) {
@@ -1916,10 +1832,10 @@ button:disabled {
       startPitch: camera.pitch,
       moved: false
     };
-    lastInteraction = performance.now();
     hideTooltip();
     state.hovered = null;
     canvas.style.cursor = "grabbing";
+    scheduleDraw();
     if (canvas.setPointerCapture) canvas.setPointerCapture(event.pointerId);
   }
 
@@ -1931,8 +1847,8 @@ button:disabled {
       if (dragState.moved) {
         camera.yaw = dragState.startYaw + dx * 0.008;
         camera.pitch = clamp(dragState.startPitch - dy * 0.006, -1.18, 1.18);
-        lastInteraction = performance.now();
         hideTooltip();
+        scheduleDraw();
       }
       return;
     }
@@ -1940,6 +1856,7 @@ button:disabled {
     if (hit !== state.hovered) {
       state.hovered = hit ? hit.id : null;
       canvas.style.cursor = hit ? "pointer" : "grab";
+      scheduleDraw();
     }
     if (hit) showTooltip(hit, event.clientX, event.clientY);
     else hideTooltip();
@@ -1956,30 +1873,23 @@ button:disabled {
       else if (state.selected !== null) {
         state.selected = null;
         renderInspector();
+        scheduleDraw();
       }
     }
     canvas.style.cursor = "grab";
   }
 
-  levelButtons.forEach(function (button) {
-    button.addEventListener("click", function () {
-      setLevel(button.dataset.level);
-    });
-  });
   searchInput.addEventListener("input", function (event) {
     state.query = event.target.value.trim().toLowerCase();
     updateCaption();
+    scheduleDraw();
   });
   publicOnlyInput.addEventListener("change", function (event) {
     state.publicOnly = Boolean(event.target.checked);
     state.selected = null;
     render();
   });
-  crossModuleOnlyInput.addEventListener("change", function (event) {
-    state.crossModuleOnly = Boolean(event.target.checked);
-    render();
-  });
-  backButton.addEventListener("click", showBoundaryOverview);
+  backButton.addEventListener("click", goUpOneLevel);
   canvas.addEventListener("pointerdown", handlePointerDown);
   canvas.addEventListener("pointermove", handlePointerMove);
   canvas.addEventListener("pointerup", handlePointerUp);
@@ -1987,52 +1897,49 @@ button:disabled {
     dragState = null;
     state.hovered = null;
     hideTooltip();
+    scheduleDraw();
   });
   canvas.addEventListener("pointerleave", function () {
     state.hovered = null;
     canvas.style.cursor = "grab";
     hideTooltip();
+    scheduleDraw();
   });
   canvas.addEventListener("wheel", function (event) {
     event.preventDefault();
     camera.distance = clamp(camera.distance * Math.exp(event.deltaY * 0.001), 230, 1300);
-    lastInteraction = performance.now();
+    scheduleDraw();
   }, { passive: false });
   canvas.addEventListener("dblclick", function () {
     var distance = camera.distance;
     resetCamera();
     camera.distance = distance;
+    scheduleDraw();
   });
   zoomInButton.addEventListener("click", function () {
     camera.distance = clamp(camera.distance * 0.82, 230, 1300);
-    lastInteraction = performance.now();
+    scheduleDraw();
   });
   zoomOutButton.addEventListener("click", function () {
     camera.distance = clamp(camera.distance * 1.22, 230, 1300);
-    lastInteraction = performance.now();
+    scheduleDraw();
   });
   resetViewButton.addEventListener("click", function () {
     resetCamera();
-    lastInteraction = performance.now();
-  });
-  autoRotateInput.addEventListener("change", function (event) {
-    state.autoRotate = Boolean(event.target.checked);
-    lastInteraction = performance.now();
+    scheduleDraw();
   });
   window.addEventListener("keydown", function (event) {
     if (event.key === "Escape" && state.selected !== null) {
       state.selected = null;
       renderInspector();
+      scheduleDraw();
     }
   });
   window.addEventListener("resize", resizeCanvas);
 
   publicOnlyInput.checked = state.publicOnly;
-  crossModuleOnlyInput.checked = state.crossModuleOnly;
-  autoRotateInput.checked = state.autoRotate;
   resizeCanvas();
   render();
-  window.requestAnimationFrame(animate);
 })();
 </script>
 </body>

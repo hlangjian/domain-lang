@@ -419,12 +419,13 @@ and report data; it has no frontend dependency and makes no external requests.
 `renderArchitectureViewerHtml(report)` returns the HTML string directly for a
 server response.
 
-The toolbar switches between **Boundaries / Modules / Declarations** granularity.
-The boundary view is a 3D ring with cross-boundary reference counts; clicking a
-boundary opens its module orbit, and clicking a module opens its declaration
-constellation. The declaration view supports aggregated dependency edges,
-search, public-only and cross-module filters and a node inspector. Drag orbits
-the camera, scroll zooms, and the canvas auto-rotates after idle. Use
+The viewer follows a recursive zoom model: the root shows only boundaries;
+clicking a boundary shows only that boundary's modules; clicking a module shows
+only its declarations and APIs. Child complexity is aggregated into counts and
+edges until you drill in. Breadcrumb steps return one level. The declaration
+view supports aggregated dependency edges, search, public-only filtering and a
+node inspector. The scene is static (no automatic rotation or moving particles);
+drag orbits the camera and scroll/buttons zoom. Use
 `--out dir` with the `view` CLI command. See
 [ARCHITECTURE-VIEWER.md](ARCHITECTURE-VIEWER.md) for server integration and
 deliberate first-version limits.
