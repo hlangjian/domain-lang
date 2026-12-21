@@ -68,6 +68,7 @@ const SCALAR_SCHEMAS: Record<string, Record<string, unknown>> = {
   datetime: { type: "string", format: "date-time" },
   instant: { type: "string", format: "date-time" },
   duration: { type: "string", format: "duration" },
+  object: { type: "object", additionalProperties: {} },
 };
 
 function schemaKeyFor(symbol: SymbolInfo, allSymbols: readonly SymbolInfo[]): string {

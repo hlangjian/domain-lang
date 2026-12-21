@@ -187,6 +187,7 @@ export type BuiltinScalarName =
   | "datetime"
   | "instant"
   | "duration"
+  | "object"
   | "void";
 
 export interface BuiltinScalarOutput {
@@ -202,15 +203,18 @@ export interface BuiltinScalarOutput {
   datetime: string;
   instant: string;
   duration: string;
+  object: Record<string, unknown>;
   void: void;
 }
 
 export type ScalarConstraints<Name extends BuiltinScalarName> =
-  Name extends "string" | "bytes" | "uuid" | "date" | "time" | "datetime" | "instant" | "duration"
-    ? StringConstraints
-    : Name extends "int" | "long" | "decimal"
-      ? NumericConstraints
-      : Record<string, never>;
+  Name extends "object"
+    ? ObjectConstraints
+    : Name extends "string" | "bytes" | "uuid" | "date" | "time" | "datetime" | "instant" | "duration"
+      ? StringConstraints
+      : Name extends "int" | "long" | "decimal"
+        ? NumericConstraints
+        : Record<string, never>;
 
 export type ScalarMetadata<Name extends BuiltinScalarName> = SchemaMetadata<
   BuiltinScalarOutput[Name],
@@ -230,6 +234,16 @@ export function scalar<const Name extends BuiltinScalarName>(
   options: ScalarMetadata<Name> = {}
 ): ScalarSchema<Name> {
   return { kind: "scalar", name, scalar: name, metadata: normalizeMetadata(options) };
+}
+
+/**
+ * An arbitrary JSON object: string keys with unconstrained JSON values.
+ * The shape is intentionally open; use model() when fields are known.
+ */
+export function object(
+  options: ScalarMetadata<"object"> = {}
+): ScalarSchema<"object"> {
+  return scalar("object", options);
 }
 
 export interface TypeAliasSchema<Name extends string, Target extends Schema<any>>

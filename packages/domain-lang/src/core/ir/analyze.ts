@@ -103,6 +103,7 @@ export const BUILTIN_TYPES = new Set([
   "datetime",
   "instant",
   "duration",
+  "object",
   "void",
   "list",
   "map",
@@ -122,6 +123,7 @@ export const BUILTIN_SCALARS = new Set([
   "datetime",
   "instant",
   "duration",
+  "object",
 ]);
 
 export const BUILTIN_ARITY: Readonly<Record<string, number>> = {
@@ -137,6 +139,7 @@ export const BUILTIN_ARITY: Readonly<Record<string, number>> = {
   datetime: 0,
   instant: 0,
   duration: 0,
+  object: 0,
   void: 0,
   list: 1,
   optional: 1,

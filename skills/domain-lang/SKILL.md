@@ -73,6 +73,9 @@ name `domain-lang` and resolve `dist` types. `test` depends on
 - `alias` is the builder name (`typeAlias` was renamed).
 - `optional(schema)` means optional query/header/cookie parameter or optional
   request body; otherwise required.
+- `object()` is an arbitrary JSON object: `Record<string, unknown>` in Infer and
+  generated TypeScript; OpenAPI `{ type: "object", additionalProperties: {} }`.
+  Use `model()` for known fields.
 - Metadata lives directly on constructors (`scalar("string", { description,
   constraints, ... })`, `optional(item, { ... })`, etc), not in a `withMetadata`
   wrapper. Nested metadata is stored on `TypeExpressionIR.metadata`.
@@ -155,9 +158,12 @@ name `domain-lang` and resolve `dist` types. `test` depends on
 
 - Runtime validation / Zod generation is consumer-generator responsibility; core
   preserves metadata/constraints in IR.
-- OpenAPI: response-description removal remains not implemented. Generated-code wire
-  serialization choices (e.g. `Map` versus JSON object) belong to generators,
-  not to core IR semantics.
+- OpenAPI responses without explicit description metadata emit `""`; response
+  branch names are never used as descriptions. Generated-code wire serialization
+  choices (e.g. `Map` versus JSON object) belong to generators, not to core IR
+  semantics.
+- `nullable(T)` is not modeled yet. `object()` covers arbitrary JSON objects,
+  not arbitrary top-level JSON values (arrays/scalars).
 - `long` is a string in `Infer`, generated TypeScript and OpenAPI (format
   `int64`), matching the JSON-safe wire representation; `decimal` is string.
 

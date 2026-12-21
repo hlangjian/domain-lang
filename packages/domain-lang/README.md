@@ -56,6 +56,8 @@ Builder highlights:
 - `alias` names a reusable type (`typeAlias` was renamed)
 - `scalar("string", { description, examples, constraints })` puts metadata and
   constraints directly on the schema constructor
+- `object()` models an arbitrary JSON object (`Record<string, unknown>` in
+  `Infer` and generated TypeScript; an open `type: object` schema in OpenAPI)
 - `endpoint("/tickets/{ticketId}", options)` infers required `request.path` keys
   from the string-literal path; `request.cookies`, `body: optional(...)` and
   `1XX`–`5XX` status ranges are supported

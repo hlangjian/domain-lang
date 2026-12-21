@@ -42,6 +42,8 @@ type Order = Infer<typeof Order>;
 ## Builders
 
 - `scalar(name, metadata?)` — scalar constraints are checked against the scalar kind
+- `object(metadata?)` — an arbitrary JSON object (`Record<string, unknown>` in
+  `Infer` and generated TypeScript); use `model` for known fields
 - `alias(name, target, metadata?)`
 - `model(name, fields, options?)`, `error(...)`, `event(...)`, `enumeration(...)`
 - `union(name, { Variant: variant(payload?) })`
@@ -159,6 +161,7 @@ const Order = model(
 - int/long/decimal: `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`
 - list: `minItems`, `maxItems`, `uniqueItems`
 - map: `minProperties`, `maxProperties`
+- object: `minProperties`, `maxProperties`
 
 Wire representation: `long` (like `decimal`) is a string in `Infer`, the built-in
 TypeScript generator and OpenAPI. `long` uses the semantic format `int64` and

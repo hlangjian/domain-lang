@@ -46,6 +46,7 @@ Specification: [OpenAPI Specification v3.2.0](https://spec.openapis.org/oas/v3.2
 | `bool` | boolean |
 | `bytes` | string + format `byte` |
 | `decimal` | string + format `decimal` |
+| `object` | object with no fixed properties; `additionalProperties: {}` |
 | constructor metadata `description` / `examples` / `default` / `deprecated` / `constraints` | JSON Schema keywords applicable to the schema type on the schema occurrence (including nested list/map/optional types) |
 
 `long` and `decimal` are strings on the wire (and in generated TS); `long` carries

@@ -37,6 +37,7 @@ const SCALAR_TO_TS: Readonly<Record<string, string>> = {
   datetime: "string",
   instant: "string",
   duration: "string",
+  object: "Record<string, unknown>",
 };
 
 interface GenerationContext {
