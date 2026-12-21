@@ -43,7 +43,8 @@ import {
 ## Features
 
 - TypeScript builders for models, enums, closed unions, events, errors,
-  services, type aliases, lists, maps, optional fields, nullable values and lazy refs
+  services, type aliases, lists, maps, optional/nullable fields, arbitrary JSON
+  objects and lazy refs
 - Independent `endpoint` and `api` builders for HTTP API contracts
 - Schema constructors take typed metadata/constraints directly:
   descriptions, examples, defaults, deprecation and custom annotations
@@ -52,7 +53,8 @@ import {
 - Semantic analysis: unresolved types, builtin usage, boundary visibility,
   path/parameter matching, response structure checks, endpoint/API validation
 - Incremental analysis with direct `targetId` dependency tracking
-- TypeScript code generation
+- Declaration-level TypeScript code generation (models, error classes, service
+  interfaces); runtime validators, routers and framework glue are consumer generators
 - OpenAPI 3.2 JSON generation from boundary-exported API declarations
 - HTTP contracts support cookie parameters, optional request bodies, `1XX`–`5XX`
   status ranges and streaming `itemSchema` (including SSE envelopes)

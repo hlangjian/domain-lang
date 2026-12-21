@@ -86,6 +86,21 @@ name `domain-lang` and resolve `dist` types. `test` depends on
 - Metadata lives directly on constructors (`scalar("string", { description,
   constraints, ... })`, `optional(item, { ... })`, etc), not in a `withMetadata`
   wrapper. Nested metadata is stored on `TypeExpressionIR.metadata`.
+- `optional(...)` is the only requiredness signal. `default` is metadata only:
+  it never removes a field from `required`, and built-in TypeScript/OpenAPI
+  generators do not fill it. A consumer Zod generator may choose
+  `.default(...)` semantics for input schemas; define that policy explicitly
+  and keep it separate from output requiredness.
+- `error(...)` is a domain/service error model, not an HTTP response type.
+  HTTP errors are ordinary 4xx/5xx entries in `endpoint.responses` with a
+  content type and body. Do not add a parallel `errorResponse`/`endpoint.errors`
+  layer or derive statuses from `service.operation.errors`. A router/Zod
+  generator can derive `.errors(...)` and `errorDefinitions` from endpoint
+  responses (branch name, status, body schema).
+- Recursive `lazy` schemas work in built-in generators through named TypeScript
+  references and recursive OpenAPI `$ref`s (there is no cycle expansion).
+  `z.lazy`/explicit annotations are needs of a consumer Zod generator, not a
+  core limitation.
 - `request.contentType` and `request.body` must be given together.
 - endpoints are attached to modules; `api` may reference endpoints across
   modules inside its own boundary, but cross-boundary endpoint references are
@@ -131,6 +146,16 @@ name `domain-lang` and resolve `dist` types. `test` depends on
   Browser assets are plain `.js`/`.css` next to `architecture-viewer.ts` in
   `src/core/api`; package build scripts copy them to `dist/core/api` via
   `scripts/copy-viewer-assets.mjs` (keep that step when editing build scripts).
+- `generateTypeScript` emits declaration types, error classes, service
+  interfaces and `OperationResult`; it does not emit endpoint request/query
+  schema names, Zod validators, routers, handlers, Orval configs or other
+  framework glue. `generateOpenApi32` emits documents only. Request schema
+  naming, runtime validation and framework integration belong to consumer
+  generators.
+- Core constraints are validation keywords only. There are no built-in trim or
+  coerce transformations or generic `email`/`url` formats; `pattern` can
+  approximate format validation. Custom generators may consume `annotations`,
+  but built-in TypeScript/OpenAPI generators do not render them.
 - `generateOpenApi32` throws for shapes it cannot faithfully map (same-status
   response branches with different headers, mixed body/no-body, `Accept` /
   `Authorization` header params). Don't weaken this silently.
@@ -171,6 +196,9 @@ name `domain-lang` and resolve `dist` types. `test` depends on
   semantics.
 - `long` is a string in `Infer`, generated TypeScript and OpenAPI (format
   `int64`), matching the JSON-safe wire representation; `decimal` is string.
+- Built-in generators do not implement field-level `.default()` application,
+  `.trim()`/`.coerce()` transformations or named endpoint request-schema exports;
+  these are consumer-generator/application decisions, not core IR semantics.
 
 ## Releases
 

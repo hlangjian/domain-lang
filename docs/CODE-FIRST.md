@@ -181,6 +181,41 @@ nested schema position. The generic metadata fields are `description`,
 builders accept the same fields in their options. `annotations` is the escape
 hatch for user-generator data.
 
+### Value semantics and generator boundaries
+
+- `optional(...)` is the only signal that makes a field optional or removes it
+  from OpenAPI `required`. `default` is metadata only: the built-in TypeScript
+  generator does not fill it, and the built-in OpenAPI generator emits it as an
+  annotation without changing requiredness. A consumer Zod/validator generator
+  may choose `.default(...)` semantics for input schemas, but that policy must
+  be explicit; `.default(true)` converts omitted input to a value and changes
+  input/output types. When input is optional but output is required, use
+  separate models or separate input/output generator schemas.
+- `error(...)` defines a domain/service error model and participates in
+  `service.operation.errors` / `OperationResult`. HTTP error responses are
+  ordinary entries in `endpoint.responses` with a 4xx/5xx `statusCode`,
+  `contentType` and `body`; there is no separate API error list or built-in
+  error-code→status map. A consumer generator that needs `.errors(...)` or an
+  `errorDefinitions` table should derive it from `endpoint.responses` (response
+  branch name, status code, body schema), not from service operations.
+- Recursive schemas can be built with `lazy(() => Node)`. The built-in
+  TypeScript generator emits named self references (for example `next?: Node`)
+  and the built-in OpenAPI generator emits recursive `$ref`s; neither expands
+  the cycle. A consumer Zod generator may still need `z.lazy` and an explicit
+  type annotation for its own inference.
+- `generateTypeScript` emits declaration types (models, aliases, errors,
+  enums, unions, service interfaces and `OperationResult`), not endpoint
+  request/query types, Zod validators, routers, handlers or framework config.
+  `generateOpenApi32` emits an OpenAPI document, not runtime code. Naming /
+  grouping request schemas and framework integration belong to consumer
+  generators.
+- Constraints are validation keywords only. There are no built-in
+  trim/coerce transformations or `email`/`url` scalar formats; `pattern` can
+  approximate format validation. A custom generator may read `annotations`,
+  but the built-in TypeScript and OpenAPI generators do not render them.
+  Runtime transformations and unsupported validations need an explicit
+  consumer-generator rule or application code.
+
 ## Endpoint and API example
 
 ```ts

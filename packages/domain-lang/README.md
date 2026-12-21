@@ -91,6 +91,19 @@ Builder highlights:
   the HTML string for server responses. Both are static and need no server
   framework or frontend dependency
 
+Semantics and scope:
+
+- `optional(...)` controls whether fields can be omitted; `default` is
+  metadata only and does not make a field optional in TypeScript or OpenAPI.
+- `error(...)` is a domain/service error model. HTTP error responses are
+  ordinary 4xx/5xx entries in `endpoint.responses`; there is no separate API
+  error list or automatic status mapping.
+- Recursive `lazy(...)` schemas are emitted as named TypeScript references and
+  OpenAPI `$ref`s.
+- The built-in TypeScript generator emits declaration types and service
+  interfaces, not Zod validators, named request-schema exports, routers,
+  handlers or framework configs.
+
 See the repository [README](https://github.com/hlangjian/domain-lang#readme)
 and [code-first guide](https://github.com/hlangjian/domain-lang/blob/main/docs/CODE-FIRST.md)
 for examples.

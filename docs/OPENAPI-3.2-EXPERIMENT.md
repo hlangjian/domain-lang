@@ -72,6 +72,19 @@ D types; the built-in TS/OpenAPI generators are reference implementations.
   `"session id"` are reported as `DSL6022`.
 - `body: optional(T)` makes `requestBody.required` false. A body without
   `optional(...)` remains required.
+- HTTP errors are ordinary Response Objects: declare them in the same
+  `endpoint.responses` map with a 4xx/5xx status code and an error body. There
+  is no separate API error list and no automatic mapping from `error(...)` or
+  `service.operation.errors` to status codes. A consumer router/Zod generator
+  can derive `.errors(...)` and a code→status table from these responses.
+- `default` is an OpenAPI/JSON Schema annotation emitted from metadata. It does
+  not remove a property from `required` and the built-in generator does not
+  fill defaults; only `optional(...)` changes requiredness. A consumer Zod
+  generator may choose `.default(...)` semantics for input schemas, but that
+  is a generator policy and must be kept separate from output requiredness.
+- Recursive models using `lazy(...)` are emitted as named TypeScript
+  references and recursive `$ref`s; the OpenAPI generator does not expand
+  cycles.
 - `statusCode` accepts a numeric code or one of `"1XX"`, `"2XX"`, `"3XX"`,
   `"4XX"`, `"5XX"`. Ranges map directly to OpenAPI Responses Object pattern
   fields.
