@@ -58,27 +58,24 @@ const listOrders = endpoint("/orders", {
 });
 
 const OrderApi = api({ name: "OrderApi", endpoints: [getOrder, listOrders] });
+const models = defineModule({
+  name: "models",
+  declarations: [OrderId, OrderStatus, Order, OrderNotFound],
+});
+const orderEndpoints = defineModule({
+  name: "order_endpoints",
+  declarations: [],
+  endpoints: [getOrder, listOrders],
+});
+const orderApi = defineModule({
+  name: "order_api",
+  declarations: [],
+  apis: [OrderApi],
+});
 const ShopBoundary = defineBoundary({
   name: "shop",
+  modules: [models, orderEndpoints, orderApi],
   exportedApis: [OrderApi],
 });
 
-export default defineProgram([
-  defineModule({
-    boundary: "shop",
-    name: "models",
-    declarations: [OrderId, OrderStatus, Order, OrderNotFound],
-  }),
-  defineModule({
-    boundary: "shop",
-    name: "order_endpoints",
-    declarations: [],
-    endpoints: [getOrder, listOrders],
-  }),
-  defineModule({
-    boundary: "shop",
-    name: "order_api",
-    declarations: [],
-    apis: [OrderApi],
-  }),
-], [ShopBoundary]);
+export default defineProgram([ShopBoundary]);

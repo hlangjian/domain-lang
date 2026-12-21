@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  defineBoundary,
   defineModule,
   defineProgram,
   IncrementalProjectAnalyzer,
@@ -13,8 +14,13 @@ describe("incremental analysis for code-first targetId references", () => {
     const firstShared = model("Shared", { value: scalar("string") });
     const consumer = model("Consumer", { values: list(firstShared) });
     const firstProgram = defineProgram([
-      defineModule({ boundary: "demo", name: "shared", declarations: [firstShared] }),
-      defineModule({ boundary: "demo", name: "consumer", declarations: [consumer] }),
+      defineBoundary({
+        name: "demo",
+        modules: [
+          defineModule({ name: "shared", declarations: [firstShared] }),
+          defineModule({ name: "consumer", declarations: [consumer] }),
+        ],
+      }),
     ]);
     const firstSharedModule = firstProgram.modules[0];
     const firstConsumerModule = firstProgram.modules[1];
@@ -27,7 +33,10 @@ describe("incremental analysis for code-first targetId references", () => {
 
     const replacementShared = model("Shared", { value: scalar("int") });
     const replacementModule = defineProgram([
-      defineModule({ boundary: "demo", name: "shared", declarations: [replacementShared] }),
+      defineBoundary({
+        name: "demo",
+        modules: [defineModule({ name: "shared", declarations: [replacementShared] })],
+      }),
     ]).modules[0];
     const after = analyzer.analyze([
       { module: replacementModule },

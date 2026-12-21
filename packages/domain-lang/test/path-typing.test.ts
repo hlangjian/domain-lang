@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   analyzeProgram,
   api,
+  defineBoundary,
   defineModule,
   defineProgram,
   endpoint,
@@ -21,14 +22,15 @@ describe("endpoint path typing", () => {
       },
       responses: { Ok: { statusCode: 204 } },
     });
+    const LinesApi = api({ name: "LinesApi", endpoints: [getOrderLine] });
+    const lines = defineModule({
+      name: "lines",
+      declarations: [],
+      endpoints: [getOrderLine],
+      apis: [LinesApi],
+    });
     const program = defineProgram([
-      defineModule({
-        boundary: "shop",
-        name: "lines",
-        declarations: [],
-        endpoints: [getOrderLine],
-        apis: [api({ name: "LinesApi", endpoints: [getOrderLine] })],
-      }),
+      defineBoundary({ name: "shop", modules: [lines], exportedApis: [LinesApi] }),
     ]);
     expect(analyzeProgram(program).diagnostics).toEqual([]);
   });

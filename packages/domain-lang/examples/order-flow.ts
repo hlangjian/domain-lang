@@ -24,7 +24,6 @@ const Money = model("Money", {
   currency: Currency,
 });
 const pricing = defineModule({
-  boundary: "sales",
   name: "pricing",
   declarations: [Currency, Money],
 });
@@ -107,7 +106,6 @@ const OrderPlacement = service("OrderPlacement", {
   }),
 });
 const ordering = defineModule({
-  boundary: "sales",
   name: "ordering",
   declarations: [
     OrderId,
@@ -149,7 +147,6 @@ const ShipmentPlanning = service("ShipmentPlanning", {
   }),
 });
 const shipping = defineModule({
-  boundary: "fulfillment",
   name: "shipping",
   declarations: [
     WarehouseId,
@@ -161,11 +158,12 @@ const shipping = defineModule({
 
 const SalesBoundary = defineBoundary({
   name: "sales",
+  modules: [pricing, ordering],
   exportedEvents: [OrderSubmitted],
 });
-const FulfillmentBoundary = defineBoundary({ name: "fulfillment" });
+const FulfillmentBoundary = defineBoundary({
+  name: "fulfillment",
+  modules: [shipping],
+});
 
-export default defineProgram(
-  [pricing, ordering, shipping],
-  [SalesBoundary, FulfillmentBoundary]
-);
+export default defineProgram([SalesBoundary, FulfillmentBoundary]);

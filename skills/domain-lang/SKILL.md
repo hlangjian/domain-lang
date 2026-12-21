@@ -65,8 +65,9 @@ name `domain-lang` and resolve `dist` types. `test` depends on
 - `request.contentType` and `request.body` must be given together.
 - endpoints are attached to modules; `api` references endpoint builder objects
   and can span modules.
-- Boundary exports are explicit: `defineBoundary({ name, exportedEvents,
-  exportedApis })`. `event(...)` has no `public` flag; models also have no
+- Boundary owns its modules and exports: `defineBoundary({ name, modules,
+  exportedEvents, exportedApis })`; `defineModule` has no `boundary` field and
+  `defineProgram(boundaries)` is the only top-level program input. `event(...)` has no `public` flag; models also have no
   `public` flag. One boundary may export multiple APIs (e.g. customer/admin),
   generating separate OpenAPI files. Only exported APIs are generated.
 - Security is API-scoped via `securityFilter(schemeObject, { endpoints, scopes?,

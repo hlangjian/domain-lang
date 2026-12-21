@@ -24,7 +24,7 @@ VS Code the full builder/analyzer/generator API.
 ## Model example
 
 ```ts
-import { alias, defineModule, defineProgram, model, optional, scalar, type Infer } from "domain-lang";
+import { alias, defineBoundary, defineModule, defineProgram, model, optional, scalar, type Infer } from "domain-lang";
 
 const OrderId = alias("OrderId", scalar("uuid"));
 const Order = model("Order", {
@@ -32,9 +32,9 @@ const Order = model("Order", {
   note: optional(scalar("string")),
 });
 
-const program = defineProgram([
-  defineModule({ boundary: "sales", name: "ordering", declarations: [OrderId, Order] }),
-]);
+const ordering = defineModule({ name: "ordering", declarations: [OrderId, Order] });
+const SalesBoundary = defineBoundary({ name: "sales", modules: [ordering] });
+const program = defineProgram([SalesBoundary]);
 
 type Order = Infer<typeof Order>;
 ```
@@ -50,9 +50,9 @@ type Order = Infer<typeof Order>;
 - `endpoint(path, { name, method, request?, responses, ...metadata })`
 - `api({ name, endpoints, securityFilters, ...metadata })`
 - `apiKeySecurity(...)`, `openIdConnectSecurity(...)`, `securityFilter(scheme, options)`
-- `defineBoundary({ name, exportedEvents?, exportedApis? })`
-- `defineModule({ boundary, name, declarations, endpoints?, apis? })`
-- `defineProgram(modules, boundaries?)` returns `DomainProgramIR`
+- `defineBoundary({ name, modules, exportedEvents?, exportedApis? })` — a boundary owns its modules
+- `defineModule({ name, declarations, endpoints?, apis? })`
+- `defineProgram(boundaries)` returns `DomainProgramIR`
 
 `endpoint` takes the path as the first argument so a string-literal path can be
 parsed by TypeScript:
@@ -147,23 +147,19 @@ const getOrder = endpoint("/orders/{orderId}", {
 });
 
 const OrderApi = api({ name: "OrderApi", endpoints: [getOrder] });
+const orderApi = defineModule({
+  name: "order_api",
+  declarations: [],
+  endpoints: [getOrder],
+  apis: [OrderApi],
+});
 const ShopBoundary = defineBoundary({
   name: "shop",
+  modules: [orderApi],
   exportedApis: [OrderApi],
 });
 
-const program = defineProgram(
-  [
-    defineModule({
-      boundary: "shop",
-      name: "order_api",
-      declarations: [],
-      endpoints: [getOrder],
-      apis: [OrderApi],
-    }),
-  ],
-  [ShopBoundary]
-);
+const program = defineProgram([ShopBoundary]);
 
 const analysis = analyzeProgram(program);
 const [openapi] = generateOpenApi32(analysis, { apiVersion: "0.1.0" });
@@ -186,6 +182,7 @@ Boundary exports are explicit:
 ```ts
 const SalesBoundary = defineBoundary({
   name: "sales",
+  modules: [pricing, ordering],
   exportedEvents: [OrderPlaced],
   exportedApis: [SalesCustomerApi, SalesAdminApi],
 });
@@ -195,7 +192,8 @@ const SalesBoundary = defineBoundary({
 - a boundary may export multiple APIs; each produces its own OpenAPI document
 - a boundary may export both integration events and APIs
 - public types are the union of types reachable from exported event and API signatures
-- exports must belong to the same boundary; modules should follow the same boundary name
+- exported APIs/events must be declared in one of that boundary's own modules
+- module boundary names are derived from the enclosing boundary, so modules do not carry a duplicate `boundary` string
 - an API not listed in `exportedApis` is not emitted by the built-in OpenAPI generator
 
 ## Security filters
@@ -297,7 +295,7 @@ import {
   loadSchemaProgram,
 } from "domain-lang";
 
-const analysis = analyzeProgram(defineProgram(modules, boundaries));
+const analysis = analyzeProgram(defineProgram(boundaries));
 const files = generateTypeScript(analysis);
 const [openapi] = generateOpenApi32(analysis, {
   apiVersion: "0.1.0",

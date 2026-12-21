@@ -117,25 +117,20 @@ const TicketApi = api({
   ],
 });
 
+const models = defineModule({
+  name: "models",
+  declarations: [TicketId, Priority, Ticket, TicketNotFound, TicketPage],
+});
+const tickets = defineModule({
+  name: "tickets",
+  declarations: [],
+  endpoints: [getTicket, listTickets],
+  apis: [TicketApi],
+});
 const SupportBoundary = defineBoundary({
   name: "support",
+  modules: [models, tickets],
   exportedApis: [TicketApi],
 });
 
-export default defineProgram(
-  [
-    defineModule({
-      boundary: "support",
-      name: "models",
-      declarations: [TicketId, Priority, Ticket, TicketNotFound, TicketPage],
-    }),
-    defineModule({
-      boundary: "support",
-      name: "tickets",
-      declarations: [],
-      endpoints: [getTicket, listTickets],
-      apis: [TicketApi],
-    }),
-  ],
-  [SupportBoundary]
-);
+export default defineProgram([SupportBoundary]);

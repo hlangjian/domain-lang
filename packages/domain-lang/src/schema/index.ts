@@ -694,6 +694,7 @@ export function api(options: ApiOptions): ApiBuilder {
 
 export interface BoundaryOptions {
   readonly name: string;
+  readonly modules: readonly ModuleBuilder[];
   readonly exportedEvents?: readonly EventSchema<any, any>[];
   readonly exportedApis?: readonly ApiBuilder[];
 }
@@ -719,7 +720,6 @@ export type DeclarationBuilder =
   | ServiceSchema<any, any>;
 
 export interface ModuleDefinition {
-  readonly boundary: string;
   readonly name: string;
   readonly description?: string;
   readonly declarations: readonly DeclarationBuilder[];
@@ -732,10 +732,10 @@ export interface ModuleBuilder extends ModuleDefinition {
 }
 
 export function defineModule(definition: ModuleDefinition): ModuleBuilder {
-  if (!definition.boundary.trim() || !definition.name.trim()) {
-    throw new TypeError("defineModule: boundary and name must be non-empty");
+  if (!definition.name.trim()) {
+    throw new TypeError("defineModule: name must be non-empty");
   }
-  const modulePath = `${definition.boundary}/${definition.name}`;
+  const modulePath = definition.name;
   const names = new Set<string>();
   for (const declaration of definition.declarations) {
     if (names.has(declaration.name)) {
@@ -1041,24 +1041,34 @@ function buildApi(
  * Convert code-first builder objects into Domain IR. Direct references use
  * targetId instead of import names.
  */
-export function defineProgram(
-  modules: readonly ModuleBuilder[],
-  boundaries: readonly BoundaryBuilder[] = []
-): DomainProgramIR {
-  const modulePaths = modules.map(module => `${module.boundary}/${module.name}.domain`);
+export function defineProgram(boundaries: readonly BoundaryBuilder[]): DomainProgramIR {
+  const boundaryNames = new Set<string>();
+  const moduleEntries: { module: ModuleBuilder; boundary: BoundaryBuilder }[] = [];
   const seenPaths = new Set<string>();
-  for (const path of modulePaths) {
-    if (seenPaths.has(path)) {
-      throw new TypeError(
-        `defineProgram: duplicate module '${path.replace(/\.domain$/, "")}'`
-      );
+  for (const boundary of boundaries) {
+    if (!boundary.name.trim()) {
+      throw new TypeError("defineProgram: boundary name must be non-empty");
     }
-    seenPaths.add(path);
+    if (boundaryNames.has(boundary.name)) {
+      throw new TypeError(`defineProgram: duplicate boundary '${boundary.name}'`);
+    }
+    boundaryNames.add(boundary.name);
+    for (const module of boundary.modules) {
+      const path = `${boundary.name}/${module.name}.domain`;
+      if (seenPaths.has(path)) {
+        throw new TypeError(`defineProgram: duplicate module '${path.replace(/\.domain$/, "")}'`);
+      }
+      seenPaths.add(path);
+      moduleEntries.push({ module, boundary });
+    }
   }
+  const modulePaths = moduleEntries.map(
+    ({ module, boundary }) => `${boundary.name}/${module.name}.domain`
+  );
   const ids = new Map<DeclarationBuilder, string>();
   const endpointIds = new Map<EndpointBuilder, string>();
   const apiIds = new Map<ApiBuilder, string>();
-  modules.forEach((module, index) => {
+  moduleEntries.forEach(({ module }, index) => {
     const path = modulePaths[index];
     for (const declaration of module.declarations) {
       ids.set(declaration, symbolId(path, declaration.name));
@@ -1070,44 +1080,39 @@ export function defineProgram(
       apiIds.set(apiBuilder, symbolId(path, apiBuilder.name));
     }
   });
-  const boundaryNames = new Set<string>();
   for (const boundary of boundaries) {
-    if (boundaryNames.has(boundary.name)) {
-      throw new TypeError(`defineProgram: duplicate boundary '${boundary.name}'`);
-    }
-    boundaryNames.add(boundary.name);
     for (const eventBuilder of boundary.exportedEvents ?? []) {
       if (!ids.has(eventBuilder)) {
         throw new TypeError(
-          `defineBoundary '${boundary.name}': exported event '${eventBuilder.name}' is not declared in a module`
+          `defineBoundary '${boundary.name}': exported event '${eventBuilder.name}' is not declared in one of its modules`
         );
       }
-      const owner = modules.find(module => module.declarations.includes(eventBuilder));
-      if (owner?.boundary !== boundary.name) {
+      const owner = moduleEntries.find(entry => entry.module.declarations.includes(eventBuilder));
+      if (owner?.boundary !== boundary) {
         throw new TypeError(
-          `defineBoundary '${boundary.name}': exported event '${eventBuilder.name}' belongs to boundary '${owner?.boundary ?? "<unknown>"}'`
+          `defineBoundary '${boundary.name}': exported event '${eventBuilder.name}' belongs to another boundary`
         );
       }
     }
     for (const apiBuilder of boundary.exportedApis ?? []) {
       if (!apiIds.has(apiBuilder)) {
         throw new TypeError(
-          `defineBoundary '${boundary.name}': exported api '${apiBuilder.name}' is not declared in a module`
+          `defineBoundary '${boundary.name}': exported api '${apiBuilder.name}' is not declared in one of its modules`
         );
       }
-      const owner = modules.find(module => (module.apis ?? []).includes(apiBuilder));
-      if (owner?.boundary !== boundary.name) {
+      const owner = moduleEntries.find(entry => (entry.module.apis ?? []).includes(apiBuilder));
+      if (owner?.boundary !== boundary) {
         throw new TypeError(
-          `defineBoundary '${boundary.name}': exported api '${apiBuilder.name}' belongs to boundary '${owner?.boundary ?? "<unknown>"}'`
+          `defineBoundary '${boundary.name}': exported api '${apiBuilder.name}' belongs to another boundary`
         );
       }
     }
   }
 
   return {
-    modules: modules.map((module, index): DomainModuleIR => ({
+    modules: moduleEntries.map(({ module, boundary }, index): DomainModuleIR => ({
       path: modulePaths[index],
-      boundary: module.boundary,
+      boundary: boundary.name,
       declaredName: module.name,
       description: module.description,
       imports: [],
@@ -1121,26 +1126,18 @@ export function defineProgram(
         buildApi(apiBuilder, modulePaths[index], endpointIds)
       ),
     })),
-    ...(boundaries.length > 0
-      ? {
-          boundaries: boundaries.map((boundary): DomainBoundaryIR => ({
-            name: boundary.name,
-            ...(boundary.exportedEvents !== undefined
-              ? {
-                  exportedEvents: boundary.exportedEvents.map(
-                    eventBuilder => ids.get(eventBuilder)!
-                  ),
-                }
-              : {}),
-            ...(boundary.exportedApis !== undefined
-              ? {
-                  exportedApis: boundary.exportedApis.map(
-                    apiBuilder => apiIds.get(apiBuilder)!
-                  ),
-                }
-              : {}),
-          })),
-        }
-      : {}),
+    boundaries: boundaries.map((boundary): DomainBoundaryIR => ({
+      name: boundary.name,
+      ...(boundary.exportedEvents !== undefined
+        ? {
+            exportedEvents: boundary.exportedEvents.map(eventBuilder => ids.get(eventBuilder)!),
+          }
+        : {}),
+      ...(boundary.exportedApis !== undefined
+        ? {
+            exportedApis: boundary.exportedApis.map(apiBuilder => apiIds.get(apiBuilder)!),
+          }
+        : {}),
+    })),
   };
 }

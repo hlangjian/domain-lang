@@ -55,6 +55,7 @@ import {
 - TypeScript code generation
 - OpenAPI 3.2 JSON generation from boundary-exported API declarations
 - Boundary declares `exportedEvents` and `exportedApis`; diagnostics use logical module paths without fake `.domain` file locations
+- Boundaries own their modules; `defineProgram(boundaries)` takes the boundary list as its only program input
 - CLI commands `check`, `gen` and `openapi`
 
 ## Install and verify
@@ -107,6 +108,7 @@ After installing the package, the same commands are available through the
 ```ts
 import {
   analyzeProgram,
+  defineBoundary,
   defineModule,
   defineProgram,
   generateTypeScript,
@@ -122,9 +124,11 @@ const Order = model("Order", {
 });
 type Order = Infer<typeof Order>;
 
-const program = defineProgram([
-  defineModule({ boundary: "sales", name: "ordering", declarations: [Order] }),
-]);
+const SalesBoundary = defineBoundary({
+  name: "sales",
+  modules: [defineModule({ name: "ordering", declarations: [Order] })],
+});
+const program = defineProgram([SalesBoundary]);
 
 const analysis = analyzeProgram(program);
 const files = generateTypeScript(analysis);

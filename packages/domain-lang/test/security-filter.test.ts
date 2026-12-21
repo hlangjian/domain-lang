@@ -50,24 +50,18 @@ describe("API-scoped security filters", () => {
         }),
       ],
     });
+    const tickets = defineModule({
+      name: "tickets",
+      declarations: [],
+      endpoints: [getTicket, ping],
+      apis: [CombinedApi],
+    });
     const SupportBoundary = defineBoundary({
       name: "support",
+      modules: [tickets],
       exportedApis: [CombinedApi],
     });
-    const analysis = analyzeProgram(
-      defineProgram(
-        [
-          defineModule({
-            boundary: "support",
-            name: "tickets",
-            declarations: [],
-            endpoints: [getTicket, ping],
-            apis: [CombinedApi],
-          }),
-        ],
-        [SupportBoundary]
-      )
-    );
+    const analysis = analyzeProgram(defineProgram([SupportBoundary]));
     expect(analysis.diagnostics).toEqual([]);
     expect(() => generateOpenApi32(analysis)).toThrow(/openIdConnectUrl/);
     const [generated] = generateOpenApi32(analysis, {
@@ -106,24 +100,18 @@ describe("API-scoped security filters", () => {
         securityFilter(OidcAuth, { endpoints: [getProfile], scopes: [] }),
       ],
     });
+    const profile = defineModule({
+      name: "profile",
+      declarations: [],
+      endpoints: [getProfile],
+      apis: [ProfileApi],
+    });
     const IdentityBoundary = defineBoundary({
       name: "identity",
+      modules: [profile],
       exportedApis: [ProfileApi],
     });
-    const analysis = analyzeProgram(
-      defineProgram(
-        [
-          defineModule({
-            boundary: "identity",
-            name: "profile",
-            declarations: [],
-            endpoints: [getProfile],
-            apis: [ProfileApi],
-          }),
-        ],
-        [IdentityBoundary]
-      )
-    );
+    const analysis = analyzeProgram(defineProgram([IdentityBoundary]));
     const [generated] = generateOpenApi32(analysis, {
       openIdConnectUrls: { OidcCareless: "https://auth.example.com/.well-known/openid-configuration" },
     });
@@ -147,24 +135,18 @@ describe("API-scoped security filters", () => {
     const CustomerApi = api({ name: "CustomerApi", endpoints: [first] });
     const AdminApi = api({ name: "AdminApi", endpoints: [second] });
     const InternalApi = api({ name: "InternalApi", endpoints: [first] });
+    const tickets = defineModule({
+      name: "tickets",
+      declarations: [],
+      endpoints: [first, second],
+      apis: [CustomerApi, AdminApi, InternalApi],
+    });
     const SupportBoundary = defineBoundary({
       name: "support",
+      modules: [tickets],
       exportedApis: [CustomerApi, AdminApi],
     });
-    const analysis = analyzeProgram(
-      defineProgram(
-        [
-          defineModule({
-            boundary: "support",
-            name: "tickets",
-            declarations: [],
-            endpoints: [first, second],
-            apis: [CustomerApi, AdminApi, InternalApi],
-          }),
-        ],
-        [SupportBoundary]
-      )
-    );
+    const analysis = analyzeProgram(defineProgram([SupportBoundary]));
     expect(analysis.diagnostics).toEqual([]);
     expect(
       generateOpenApi32(analysis)

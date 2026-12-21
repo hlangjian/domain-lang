@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  defineBoundary,
   defineModule,
   defineProgram,
   enumeration,
@@ -47,12 +48,13 @@ describe("TypeScript schema builder", () => {
       }),
     });
     const ordering = defineModule({
-      boundary: "sales",
       name: "ordering",
       description: "Ordering module.",
       declarations: [OrderId, Status, Placement, Order, OrderStatus, NotFound, Submitted, PlacementService],
     });
-    const program = defineProgram([ordering]);
+    const program = defineProgram([
+      defineBoundary({ name: "sales", modules: [ordering] }),
+    ]);
     const analysis = analyzeProgram(program);
     expect(analysis.diagnostics).toEqual([]);
 
@@ -94,8 +96,9 @@ describe("TypeScript schema builder", () => {
     });
     // The builder creates valid IR; the analyzer owns whole-program semantic
     // rules. Use an IR edit to check that validation still catches violations.
+    const bad = defineModule({ name: "bad", declarations: [Bad] });
     const program = defineProgram([
-      defineModule({ boundary: "sales", name: "bad", declarations: [Bad] }),
+      defineBoundary({ name: "sales", modules: [bad] }),
     ]);
     const duplicate = structuredClone(program);
     const badModule = duplicate.modules[0].declarations.find(

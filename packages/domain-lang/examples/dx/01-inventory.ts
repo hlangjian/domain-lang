@@ -1,5 +1,6 @@
 import {
   defineModule,
+  defineBoundary,
   defineProgram,
   enumeration,
   list,
@@ -82,18 +83,14 @@ const typeCheck: StockItem = {
 };
 void typeCheck;
 
-export default defineProgram([
-  defineModule({
-    boundary: "warehouse",
-    name: "catalog",
-    description: "Warehouse inventory model.",
-    declarations: [
-      Sku,
-      Category,
-      BookDetails,
-      DeviceDetails,
-      ItemDetails,
-      StockItem,
-    ],
-  }),
-]);
+const catalog = defineModule({
+  name: "catalog",
+  description: "Warehouse inventory model.",
+  declarations: [Sku, Category, BookDetails, DeviceDetails, ItemDetails, StockItem],
+});
+const WarehouseBoundary = defineBoundary({
+  name: "warehouse",
+  modules: [catalog],
+});
+
+export default defineProgram([WarehouseBoundary]);

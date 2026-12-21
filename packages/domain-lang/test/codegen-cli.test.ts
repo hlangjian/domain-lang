@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   analyzeProgram,
+  defineBoundary,
   defineModule,
   defineProgram,
   generateTypeScript,
@@ -73,8 +74,9 @@ describe("single-package code-first CLI/API", () => {
 
   it("exposes the builder and analyzer through the codegen API", () => {
     const Value = model("Value", { text: scalar("string") });
+    const value = defineModule({ name: "value", declarations: [Value] });
     const program = defineProgram([
-      defineModule({ boundary: "demo", name: "value", declarations: [Value] }),
+      defineBoundary({ name: "demo", modules: [value] }),
     ]);
     const analysis = analyzeProgram(program);
     expect(analysis.diagnostics).toEqual([]);

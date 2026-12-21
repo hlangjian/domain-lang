@@ -106,17 +106,19 @@ describe("OpenAPI 3.2 generator", () => {
       },
     });
     const PetApi = api({ name: "PetApi", endpoints: [getPet] });
-    const PetBoundary = defineBoundary({ name: "sales", exportedApis: [PetApi] });
+    const petModule = defineModule({
+      name: "pet",
+      declarations: [Cat, Dog, Pet],
+      endpoints: [getPet],
+      apis: [PetApi],
+    });
+    const PetBoundary = defineBoundary({
+      name: "sales",
+      modules: [petModule],
+      exportedApis: [PetApi],
+    });
     const analysis = analyze(
-      defineProgram([
-        defineModule({
-          boundary: "sales",
-          name: "pet",
-          declarations: [Cat, Dog, Pet],
-          endpoints: [getPet],
-          apis: [PetApi],
-        }),
-      ], [PetBoundary])
+      defineProgram([PetBoundary])
     );
     const [generated] = generateOpenApi32(analysis, { apiVersion: "1.0.0" });
     const paths = generated.document.paths as Record<string, Record<string, any>>;
@@ -151,17 +153,19 @@ describe("OpenAPI 3.2 generator", () => {
       },
     });
     const BadApi = api({ name: "BadApi", endpoints: [bad] });
-    const BadBoundary = defineBoundary({ name: "sales", exportedApis: [BadApi] });
+    const problemModule = defineModule({
+      name: "problem",
+      declarations: [],
+      endpoints: [bad],
+      apis: [BadApi],
+    });
+    const BadBoundary = defineBoundary({
+      name: "sales",
+      modules: [problemModule],
+      exportedApis: [BadApi],
+    });
     const analysis = analyze(
-      defineProgram([
-        defineModule({
-          boundary: "sales",
-          name: "problem",
-          declarations: [],
-          endpoints: [bad],
-          apis: [BadApi],
-        }),
-      ], [BadBoundary])
+      defineProgram([BadBoundary])
     );
     expect(() => generateOpenApi32(analysis)).toThrowError(OpenApi32GenerationError);
     expect(() => generateOpenApi32(analysis)).toThrow(/same-status responses with different headers/);
@@ -225,20 +229,19 @@ describe("OpenAPI 3.2 generator", () => {
       },
     });
     const MethodsApi = api({ name: "MethodsApi", endpoints: [traceMe, querySearch] });
+    const methodsModule = defineModule({
+      name: "methods",
+      declarations: [SearchRequest, SearchResult],
+      endpoints: [traceMe, querySearch],
+      apis: [MethodsApi],
+    });
     const MethodsBoundary = defineBoundary({
       name: "sales",
+      modules: [methodsModule],
       exportedApis: [MethodsApi],
     });
     const analysis = analyze(
-      defineProgram([
-        defineModule({
-          boundary: "sales",
-          name: "methods",
-          declarations: [SearchRequest, SearchResult],
-          endpoints: [traceMe, querySearch],
-          apis: [MethodsApi],
-        }),
-      ], [MethodsBoundary])
+      defineProgram([MethodsBoundary])
     );
     const [generated] = generateOpenApi32(analysis);
     const paths = generated.document.paths as Record<string, Record<string, any>>;

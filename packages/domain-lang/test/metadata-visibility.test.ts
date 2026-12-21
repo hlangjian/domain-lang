@@ -34,28 +34,29 @@ describe("boundary visibility", () => {
     });
     const MoneyApi = api({ name: "MoneyApi", endpoints: [getMoney] });
     const BillingView = model("BillingView", { money: Money });
+    const salesModule = defineModule({
+      name: "money",
+      declarations: [Money],
+      endpoints: [getMoney],
+      apis: includeApi ? [MoneyApi] : [],
+    });
+    const billingModule = defineModule({
+      name: "consumer",
+      declarations: [BillingView],
+    });
     const SalesBoundary = defineBoundary({
       name: "sales",
+      modules: [salesModule],
       ...(includeApi ? { exportedApis: [MoneyApi] } : {}),
     });
-    const BillingBoundary = defineBoundary({ name: "billing" });
+    const BillingBoundary = defineBoundary({
+      name: "billing",
+      modules: [billingModule],
+    });
     return {
       Money,
       analysis: analyzeProgram(
-        defineProgram([
-          defineModule({
-            boundary: "sales",
-            name: "money",
-            declarations: [Money],
-            endpoints: [getMoney],
-            apis: includeApi ? [MoneyApi] : [],
-          }),
-          defineModule({
-            boundary: "billing",
-            name: "consumer",
-            declarations: [BillingView],
-          }),
-        ], [SalesBoundary, BillingBoundary])
+        defineProgram([SalesBoundary, BillingBoundary])
       ),
     };
   }
@@ -152,19 +153,18 @@ describe("builder metadata and validation", () => {
         }),
       ],
     });
+    const orders = defineModule({
+      name: "orders",
+      declarations: [Order],
+      endpoints: [getOrder],
+      apis: [OrdersApi],
+    });
     const ShopBoundary = defineBoundary({
       name: "shop",
+      modules: [orders],
       exportedApis: [OrdersApi],
     });
-    const program = defineProgram([
-      defineModule({
-        boundary: "shop",
-        name: "orders",
-        declarations: [Order],
-        endpoints: [getOrder],
-        apis: [OrdersApi],
-      }),
-    ], [ShopBoundary]);
+    const program = defineProgram([ShopBoundary]);
     const analysis = analyzeProgram(program);
     expect(analysis.diagnostics).toEqual([]);
 
@@ -256,15 +256,14 @@ describe("builder metadata and validation", () => {
     const Thing = model("Thing", { id: scalar("string") });
     expect(() =>
       defineModule({
-        boundary: "sales",
         name: "duplicate",
         declarations: [Thing, model("Thing", {})],
       })
     ).toThrow(/duplicate declaration 'Thing'/);
+    const same = defineModule({ name: "same", declarations: [] });
     expect(() =>
       defineProgram([
-        defineModule({ boundary: "sales", name: "same", declarations: [] }),
-        defineModule({ boundary: "sales", name: "same", declarations: [] }),
+        defineBoundary({ name: "sales", modules: [same, same] }),
       ])
     ).toThrow(/duplicate module 'sales\/same'/);
     expect(() =>

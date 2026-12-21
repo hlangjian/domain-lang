@@ -44,25 +44,27 @@ const Invoice = model("Invoice", {
   issuedAt: scalar("instant"),
 });
 
+const sales = defineModule({
+  name: "orders",
+  declarations: [OrderId, Order, OrderPlaced],
+  endpoints: [getOrder],
+  apis: [SalesApi],
+});
+const billing = defineModule({
+  name: "invoices",
+  description: "Billing consumes the sales API contract.",
+  declarations: [Invoice],
+});
+
 const SalesBoundary = defineBoundary({
   name: "sales",
+  modules: [sales],
   exportedEvents: [OrderPlaced],
   exportedApis: [SalesApi],
 });
-const BillingBoundary = defineBoundary({ name: "billing" });
+const BillingBoundary = defineBoundary({
+  name: "billing",
+  modules: [billing],
+});
 
-export default defineProgram([
-  defineModule({
-    boundary: "sales",
-    name: "orders",
-    declarations: [OrderId, Order, OrderPlaced],
-    endpoints: [getOrder],
-    apis: [SalesApi],
-  }),
-  defineModule({
-    boundary: "billing",
-    name: "invoices",
-    description: "Billing consumes the sales API contract.",
-    declarations: [Invoice],
-  }),
-], [SalesBoundary, BillingBoundary]);
+export default defineProgram([SalesBoundary, BillingBoundary]);

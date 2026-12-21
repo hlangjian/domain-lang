@@ -70,12 +70,10 @@ function orderApiBuilders() {
     getOrder,
     listOrders,
     models: defineModule({
-      boundary: "shop",
       name: "models",
       declarations: [OrderId, OrderStatus, Order, OrderNotFound],
     }),
     endpoints: defineModule({
-      boundary: "shop",
       name: "order_endpoints",
       declarations: [],
       endpoints: [getOrder, listOrders],
@@ -88,16 +86,16 @@ describe("TypeScript schema builder endpoint/API support", () => {
   it("builds endpoint/API IR with direct endpoint targetId across modules", async () => {
     const built = orderApiBuilders();
     const apiModule = defineModule({
-      boundary: "shop",
       name: "order_api",
       declarations: [],
       apis: [built.api],
     });
-    const ShopBoundary = defineBoundary({ name: "shop", exportedApis: [built.api] });
-    const program = defineProgram(
-      [built.models, built.endpoints, apiModule],
-      [ShopBoundary]
-    );
+    const ShopBoundary = defineBoundary({
+      name: "shop",
+      modules: [built.models, built.endpoints, apiModule],
+      exportedApis: [built.api],
+    });
+    const program = defineProgram([ShopBoundary]);
     const analysis = analyzeProgram(program);
     expect(analysis.diagnostics).toEqual([]);
 
@@ -132,16 +130,18 @@ describe("TypeScript schema builder endpoint/API support", () => {
       responses: { Ok: { statusCode: 204, headers: { "X-Tag": Tag } } },
     });
     const PingApi = defineApi({ name: "PingApi", endpoints: [ping] });
-    const DemoBoundary = defineBoundary({ name: "demo", exportedApis: [PingApi] });
-    const program = defineProgram([
-      defineModule({
-        boundary: "demo",
-        name: "ping",
-        declarations: [Tag],
-        endpoints: [ping],
-        apis: [PingApi],
-      }),
-    ], [DemoBoundary]);
+    const pingModule = defineModule({
+      name: "ping",
+      declarations: [Tag],
+      endpoints: [ping],
+      apis: [PingApi],
+    });
+    const DemoBoundary = defineBoundary({
+      name: "demo",
+      modules: [pingModule],
+      exportedApis: [PingApi],
+    });
+    const program = defineProgram([DemoBoundary]);
     const analysis = analyzeProgram(program);
     expect(analysis.diagnostics).toEqual([]);
     const request = analysis.modules.get("demo/ping.domain")!.ir.endpoints![0].request;
@@ -160,16 +160,16 @@ describe("TypeScript schema builder endpoint/API support", () => {
   it("keeps code-first api references valid under incremental endpoint changes", () => {
     const built = orderApiBuilders();
     const apiModule = defineModule({
-      boundary: "shop",
       name: "order_api",
       declarations: [],
       apis: [built.api],
     });
-    const ShopBoundary = defineBoundary({ name: "shop", exportedApis: [built.api] });
-    const program = defineProgram(
-      [built.models, built.endpoints, apiModule],
-      [ShopBoundary]
-    );
+    const ShopBoundary = defineBoundary({
+      name: "shop",
+      modules: [built.models, built.endpoints, apiModule],
+      exportedApis: [built.api],
+    });
+    const program = defineProgram([ShopBoundary]);
     const analyzer = new IncrementalProjectAnalyzer();
     const first = analyzer.analyze(
       program.modules.map(module => ({ module })),
@@ -184,12 +184,13 @@ describe("TypeScript schema builder endpoint/API support", () => {
       description: "Get one order. (incremental)",
     };
     const changedEndpoints = defineModule({
-      boundary: "shop",
       name: "order_endpoints",
       declarations: [],
       endpoints: [changedGetOrder, built.listOrders],
     });
-    const changedProgram = defineProgram([built.models, changedEndpoints]);
+    const changedProgram = defineProgram([
+      defineBoundary({ name: "shop", modules: [built.models, changedEndpoints] }),
+    ]);
     const originalByPath = new Map(program.modules.map(module => [module.path, module]));
     const changedModuleByPath = new Map(
       changedProgram.modules.map(module => [module.path, module])

@@ -59,8 +59,9 @@ Builder highlights:
 - `openIdConnectSecurity({ name, scopes, openIdConnectUrl? })` supports a local
   `as const` scope allow-list, an optional discovery URL and optional
   `accessToken: { format: "jwt" | "opaque" }` on filters
-- `defineBoundary({ name, exportedApis, exportedEvents })` makes boundary
-  exports explicit; OpenAPI generation only emits exported APIs
+- `defineBoundary({ name, modules, exportedApis, exportedEvents })` owns its
+  modules and makes exports explicit; `defineProgram(boundaries)` is the only
+  program-level input and OpenAPI generation only emits exported APIs
 
 See the repository [README](https://github.com/hlangjian/domain-lang#readme)
 and [code-first guide](https://github.com/hlangjian/domain-lang/blob/main/docs/CODE-FIRST.md)
