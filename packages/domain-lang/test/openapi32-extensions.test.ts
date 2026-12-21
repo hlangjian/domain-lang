@@ -175,4 +175,82 @@ describe("OpenAPI 3.2 request, response and streaming extensions", () => {
     expect(petSchema).not.toHaveProperty("minimum");
     expect((await validate(document)).valid).toBe(true);
   });
+
+  it("uses an empty required description instead of leaking response branch names", async () => {
+    const getBlankDescriptions = endpoint("/blank-descriptions", {
+      name: "getBlankDescriptions",
+      method: "GET",
+      responses: {
+        Ok: { statusCode: 204 },
+        Created: { statusCode: 201 },
+      },
+    });
+    const blankDocument = documentFor(getBlankDescriptions);
+    const blankResponses = (blankDocument.paths as Record<string, Record<string, any>>)[
+      "/blank-descriptions"
+    ].get.responses;
+    expect(blankResponses["204"].description).toBe("");
+    expect(blankResponses["201"].description).toBe("");
+    expect((await validate(blankDocument)).valid).toBe(true);
+
+    const getDescribed = endpoint("/described", {
+      name: "getDescribed",
+      method: "GET",
+      responses: {
+        OkJson: {
+          statusCode: 200,
+          description: "Success JSON",
+          contentType: "application/json",
+          body: scalar("string"),
+        },
+        OkText: {
+          statusCode: 200,
+          description: "Success text",
+          contentType: "text/plain",
+          body: scalar("string"),
+        },
+      },
+    });
+    const described = documentFor(getDescribed);
+    expect(
+      (described.paths as Record<string, Record<string, any>>)["/described"].get.responses["200"]
+        .description
+    ).toBe("Success JSON\n\nSuccess text");
+    expect((await validate(described)).valid).toBe(true);
+  });
+
+  it("diagnoses cookie parameter names that are not HTTP tokens", () => {
+    const getCookies = endpoint("/cookies", {
+      name: "getCookies",
+      method: "GET",
+      request: {
+        cookies: {
+          "session id": scalar("string"),
+          valid_cookie: scalar("string"),
+        },
+      },
+      responses: { Ok: { statusCode: 204 } },
+    });
+    const CookiesApi = api({ name: "CookiesApi", endpoints: [getCookies] });
+    const cookies = defineModule({
+      name: "cookies",
+      endpoints: [getCookies],
+      apis: [CookiesApi],
+    });
+    const analysis = analyzeProgram(
+      defineProgram([
+        defineBoundary({
+          name: "demo",
+          modules: [cookies],
+          exportedApis: [CookiesApi],
+        }),
+      ])
+    );
+    expect(analysis.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: "DSL6022",
+        message: expect.stringContaining("invalid cookie name 'session id'"),
+      })
+    );
+  });
 });

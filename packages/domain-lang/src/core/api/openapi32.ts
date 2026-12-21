@@ -553,14 +553,10 @@ function buildRequestBody(
 }
 
 function responseDescription(responses: readonly EndpointResponseIR[]): string {
-  if (responses.length === 1) {
-    return responses[0].description ?? responses[0].name;
-  }
-  return responses
-    .map(response =>
-      response.description ? `${response.name}: ${response.description}` : response.name
-    )
-    .join("\n\n");
+  const descriptions = responses
+    .map(response => response.description)
+    .filter((description): description is string => description !== undefined && description !== "");
+  return descriptions.join("\n\n");
 }
 
 function buildResponses(

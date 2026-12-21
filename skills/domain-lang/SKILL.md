@@ -128,6 +128,10 @@ name `domain-lang` and resolve `dist` types. `test` depends on
   emitted as non-applicable numeric JSON Schema keywords. Resolve alias `$ref`
   targets through alias chains before deciding which constraints apply; union
   `oneOf` schemas use the `object` type hint.
+- Response branch names are internal grouping keys and must never be copied
+  into OpenAPI Response Object descriptions; absent an explicit description,
+  emit `""`. Cookie parameter names must be non-empty HTTP tokens
+  (`DSL6022` otherwise).
 - Shared diagnostics codes retain their `DSL*` prefix for compatibility.
 - Keep semantic rules shared by full and incremental analysis.
 

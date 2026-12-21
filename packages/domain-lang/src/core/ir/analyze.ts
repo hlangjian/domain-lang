@@ -1045,6 +1045,15 @@ export function validateModule(
         });
       }
       cookieNames.add(parameter.name);
+      if (!headerNamePattern.test(parameter.name)) {
+        diagnostics.push({
+          code: "DSL6022",
+          severity: "error",
+          message: `invalid cookie name '${parameter.name}' in endpoint '${endpoint.name}': cookie names must be non-empty HTTP tokens`,
+          module: logicalModulePath(info.path),
+          range: parameter.range,
+        });
+      }
       if (!isHeaderOrQueryType(parameter.type)) {
         diagnostics.push({
           code: "DSL6020",

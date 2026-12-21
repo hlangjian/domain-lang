@@ -65,7 +65,9 @@ D types; the built-in TS/OpenAPI generators are reference implementations.
 
 - `request.cookies` maps each entry to an OpenAPI Parameter Object with
   `in: cookie`; `optional(...)` sets `required: false`. This is separate from
-  an API-key security scheme that happens to use a cookie.
+  an API-key security scheme that happens to use a cookie. Cookie names must be
+  non-empty HTTP tokens (RFC 6265 `cookie-name`); invalid names such as
+  `"session id"` are reported as `DSL6022`.
 - `body: optional(T)` makes `requestBody.required` false. A body without
   `optional(...)` remains required.
 - `statusCode` accepts a numeric code or one of `"1XX"`, `"2XX"`, `"3XX"`,
@@ -79,6 +81,11 @@ D types; the built-in TS/OpenAPI generators are reference implementations.
   them. Union declarations are generated as `oneOf` object branches, so their
   metadata is filtered as `object` constraints (`minProperties` is meaningful,
   `minimum` is not emitted).
+- OpenAPI requires a Response Object `description`. Builder response branch
+  names (`Ok`, `NotFound`, …) are internal and are never copied into it: with
+  no explicit description metadata the generator emits an empty string. When
+  several same-status content branches have explicit descriptions, those
+  descriptions are joined with `\n\n` without branch-name prefixes.
 
 ### Streaming media types
 
@@ -159,9 +166,6 @@ document for:
 
 ## Known model gaps and next steps
 
-- **Response description**: builder `description` is optional at the moment;
-  the desired model is to drop response descriptions and not require response
-  branch names in OpenAPI.
 - **Metadata**: field/declaration metadata is carried in IR and the built-in
   OpenAPI generator consumes descriptions, examples, defaults, deprecation,
   constraints, operation metadata and security. Other generator-specific

@@ -29,7 +29,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Ok",
+            "description": "",
             "headers": {
               "ETag": {
                 "required": true,
@@ -47,7 +47,7 @@
             }
           },
           "404": {
-            "description": "NotFound",
+            "description": "",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -64,7 +64,7 @@
         "operationId": "listOrders",
         "responses": {
           "200": {
-            "description": "Ok",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": {
