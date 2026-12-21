@@ -71,7 +71,7 @@ and the `Up to ...` button move back one level.
   shown in the inspector and as an additional label line when present
 - Curved links from `report.boundaryEdges`, with reference count and
   event/API classification in the hover tooltip
-- Click a boundary to enter that boundary's **Module orbit**
+- Click a boundary to play a zoom transition into that boundary's **Module orbit**
 
 ### Boundary → Modules
 
@@ -80,7 +80,7 @@ and the `Up to ...` button move back one level.
 - Edges aggregate descendant declaration dependencies into module→module
   references and show the summed reference count
 - No declarations are drawn at this level
-- Click a module to enter its **Declaration constellation**
+- Click a module to play the same zoom transition into its **Declaration constellation**
 - The inspector shows boundary facts and signals
 
 ### Module → Declarations
@@ -102,8 +102,13 @@ and the `Up to ...` button move back one level.
 
 ### 3D interaction
 
-- The scene is static: no automatic camera rotation, moving particles or
-  animated guide glints. It redraws only after interaction.
+- The scene is static between interactions: no automatic camera rotation,
+  moving particles or animated guide glints.
+- Clicking a boundary or module plays a one-shot ~720ms zoom transition: a
+  snapshot of the current view scales around the clicked body, moves it toward
+  the center and fades into the next level. `prefers-reduced-motion` skips the
+  transition and opens the next level immediately.
+- Outside that transition the canvas redraws only after interaction.
 - Drag to orbit the camera (yaw and pitch)
 - Scroll or use `+` / `−` to zoom; `Reset` restores the camera
 - Double-click the canvas to reset camera orientation

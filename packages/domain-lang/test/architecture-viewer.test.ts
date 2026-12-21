@@ -70,6 +70,7 @@ describe("architecture viewer", () => {
     expect(html).toContain('id="zoom-out"');
     expect(html).toContain('id="reset-view"');
     expect(html).not.toContain('id="auto-rotate"');
+    expect(html).toContain('id="scene-ghost"');
     expect(html).toBe(renderArchitectureViewerHtml(report));
     const embedded = html.match(
       /<script type="application\/json" id="architecture-data">([\s\S]*?)<\/script>/

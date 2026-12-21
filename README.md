@@ -57,7 +57,7 @@ import {
 - HTTP contracts support cookie parameters, optional request bodies, `1XX`–`5XX`
   status ranges and streaming `itemSchema` (including SSE envelopes)
 - Architecture report generation (`architecture.json` + `architecture.md`) for boundary/domain review
-- Experimental 3D architecture viewer: self-contained HTML + graph projection with recursive boundary → module → declaration zoom
+- Experimental 3D architecture viewer: self-contained HTML + graph projection with recursive boundary → module → declaration zoom and animated drill-in
 - Boundary declares `exportedEvents` and `exportedApis`; diagnostics use logical module paths without fake `.domain` file locations
 - Boundaries own their modules; `defineProgram(boundaries)` takes the boundary list as its only program input
 - Root-driven declaration auto-discovery: inline union payloads and endpoint-reachable types are collected by object identity, with duplicate-name and ambiguous cross-module ownership errors
