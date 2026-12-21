@@ -51,6 +51,11 @@ Specification: [OpenAPI Specification v3.2.0](https://spec.openapis.org/oas/v3.2
 the semantic `format: "int64"` hint because JSON numbers cannot represent the
 full int64 range losslessly. `int` remains a JSON number with format `int32`.
 
+Serialization shapes chosen by a generated TS target (for example `Map<K, V>`
+versus a wire `Record<string, V>`) are generator-level decisions, not core IR
+semantics. A consumer can write its own generator when it needs different wire
+D types; the built-in TS/OpenAPI generators are reference implementations.
+
 Each boundary-exported `api` produces one `<apiName>.openapi.json`. An explicit endpoint
 `operationId` wins; otherwise the generator uses the endpoint name, qualified
 with the endpoint id when endpoint names collide inside an API. `info.version`
@@ -108,7 +113,6 @@ document for:
   constraints, operation metadata and security. Other generator-specific
   metadata can use `annotations`; typed validation code generation remains the
   consumer generator's responsibility.
-- **Map keys**: the generator should reject non-string `map` keys.
 - **Optional request bodies / status ranges**: not modeled.
 
 ## Validation
