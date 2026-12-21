@@ -56,6 +56,7 @@ import {
 - OpenAPI 3.2 JSON generation from boundary-exported API declarations
 - Boundary declares `exportedEvents` and `exportedApis`; diagnostics use logical module paths without fake `.domain` file locations
 - Boundaries own their modules; `defineProgram(boundaries)` takes the boundary list as its only program input
+- Root-driven declaration auto-discovery: inline union payloads and endpoint-reachable types are collected by object identity, with duplicate-name errors for distinct inline objects
 - CLI commands `check`, `gen` and `openapi`
 
 ## Install and verify

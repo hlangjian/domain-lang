@@ -1,0 +1,106 @@
+import { describe, expect, it } from "vitest";
+import {
+  analyzeProgram,
+  api,
+  defineBoundary,
+  defineModule,
+  defineProgram,
+  endpoint,
+  generateTypeScript,
+  model,
+  optional,
+  scalar,
+  union,
+  variant,
+} from "../src/index.js";
+
+describe("root-driven declaration discovery", () => {
+  it("auto-discovers an inline union payload model", () => {
+    const Decision = union("Decision", {
+      Accepted: variant(
+        model("AcceptedDetails", {
+          note: scalar("string"),
+        })
+      ),
+    });
+    const module = defineModule({ name: "decisions", declarations: [Decision] });
+    const program = defineProgram([
+      defineBoundary({ name: "demo", modules: [module] }),
+    ]);
+    expect(program.modules[0].declarations.map(declaration => declaration.name)).toEqual([
+      "Decision",
+      "AcceptedDetails",
+    ]);
+    const analysis = analyzeProgram(program);
+    expect(analysis.diagnostics).toEqual([]);
+    expect(
+      generateTypeScript(analysis)
+        .find(file => file.path === "demo/decisions.ts")!
+        .content
+    ).toContain("export interface AcceptedDetails {");
+  });
+
+  it("discovers declarations from endpoint signatures without a declarations list", () => {
+    const Decision = union("Decision", {
+      Accepted: variant(model("AcceptedDetails", { note: scalar("string") })),
+    });
+    const getDecision = endpoint("/decisions/{id}", {
+      name: "getDecision",
+      method: "GET",
+      request: { path: { id: scalar("uuid") } },
+      responses: {
+        Ok: {
+          statusCode: 200,
+          contentType: "application/json",
+          body: Decision,
+        },
+      },
+    });
+    const DecisionsApi = api({ name: "DecisionsApi", endpoints: [getDecision] });
+    const decisions = defineModule({
+      name: "decisions",
+      endpoints: [getDecision],
+      apis: [DecisionsApi],
+    });
+    const program = defineProgram([
+      defineBoundary({
+        name: "demo",
+        modules: [decisions],
+        exportedApis: [DecisionsApi],
+      }),
+    ]);
+    expect(program.modules[0].declarations.map(declaration => declaration.name)).toEqual([
+      "Decision",
+      "AcceptedDetails",
+    ]);
+    expect(analyzeProgram(program).diagnostics).toEqual([]);
+  });
+
+  it("dedupes the same object but rejects different objects with the same name", () => {
+    const AcceptedDetails = model("AcceptedDetails", { note: scalar("string") });
+    const deduped = model("Deduped", {
+      first: AcceptedDetails,
+      second: optional(AcceptedDetails),
+    });
+    const dedupedModule = defineModule({ name: "deduped", declarations: [deduped] });
+    const dedupedProgram = defineProgram([
+      defineBoundary({ name: "demo", modules: [dedupedModule] }),
+    ]);
+    expect(dedupedProgram.modules[0].declarations.map(declaration => declaration.name)).toEqual([
+      "Deduped",
+      "AcceptedDetails",
+    ]);
+    expect(analyzeProgram(dedupedProgram).diagnostics).toEqual([]);
+
+    const first = model("AcceptedDetails", { note: scalar("string") });
+    const second = model("AcceptedDetails", { note: scalar("string") });
+    const Decision = union("Decision", {
+      First: variant(first),
+      Second: variant(second),
+    });
+    const duplicated = defineModule({ name: "duplicated", declarations: [Decision] });
+    expect(() =>
+      defineProgram([defineBoundary({ name: "demo", modules: [duplicated] })])
+    ).toThrow(/duplicate declaration 'AcceptedDetails'/);
+  });
+});

@@ -54,6 +54,10 @@ name `domain-lang` and resolve `dist` types. `test` depends on
 
 - Builder declarations become IR and must pass `analyzeProgram(analysis)`.
 - TS builder type refs and endpoint refs use direct `targetId`s.
+- `defineModule.declarations` is an optional root list. `defineProgram` walks
+  roots and endpoint schemas, auto-registers reachable declaration objects by
+  object identity, and always rejects different objects with the same
+  module-level name. It never merges declarations by structural equality.
 - `endpoint(path, options)` is path-first. `PathParameterNames<Path>` infers the
   exact `request.path` keys from a string-literal path; runtime checks remain for
   non-literal paths. `endpoint.request.path` must match the `{name}` placeholders.

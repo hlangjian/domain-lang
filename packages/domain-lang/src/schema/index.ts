@@ -722,7 +722,8 @@ export type DeclarationBuilder =
 export interface ModuleDefinition {
   readonly name: string;
   readonly description?: string;
-  readonly declarations: readonly DeclarationBuilder[];
+  /** Root declarations. Declarations referenced from fields/variants/etc. are auto-discovered. */
+  readonly declarations?: readonly DeclarationBuilder[];
   readonly endpoints?: readonly EndpointBuilder[];
   readonly apis?: readonly ApiBuilder[];
 }
@@ -736,8 +737,9 @@ export function defineModule(definition: ModuleDefinition): ModuleBuilder {
     throw new TypeError("defineModule: name must be non-empty");
   }
   const modulePath = definition.name;
+  const declarations = definition.declarations ?? [];
   const names = new Set<string>();
-  for (const declaration of definition.declarations) {
+  for (const declaration of declarations) {
     if (names.has(declaration.name)) {
       throw new TypeError(
         `defineModule '${modulePath}': duplicate declaration '${declaration.name}'`
@@ -761,7 +763,7 @@ export function defineModule(definition: ModuleDefinition): ModuleBuilder {
     }
     names.add(apiBuilder.name);
   }
-  return { kind: "module", ...definition };
+  return { kind: "module", ...definition, declarations };
 }
 
 function metadataFromSchema(schema: Schema<any>): MetadataIR {
@@ -1041,6 +1043,76 @@ function buildApi(
  * Convert code-first builder objects into Domain IR. Direct references use
  * targetId instead of import names.
  */
+const DECLARATION_KINDS = new Set([
+  "model",
+  "error",
+  "event",
+  "enum",
+  "union",
+  "typeAlias",
+  "service",
+]);
+
+function isDeclarationBuilder(schema: Schema<any>): schema is DeclarationBuilder {
+  return DECLARATION_KINDS.has(schema.kind);
+}
+
+function schemaChildren(schema: Schema<any>): Schema<any>[] {
+  switch (schema.kind) {
+    case "optional":
+      return [(schema as OptionalSchema<any>).item];
+    case "list":
+      return [(schema as ListSchema<any>).item];
+    case "map": {
+      const mapSchema = schema as MapSchema<any, any>;
+      return [mapSchema.key, mapSchema.value];
+    }
+    case "lazy":
+      return [(schema as LazySchema<any>).get()];
+    case "model":
+    case "error":
+    case "event":
+      return Object.values((schema as ModelSchema<any, any>).fields);
+    case "typeAlias":
+      return [(schema as TypeAliasSchema<any, any>).target];
+    case "union": {
+      const unionSchema = schema as UnionSchema<any, Record<string, VariantSchema<any>>>;
+      return Object.values(unionSchema.variants).flatMap(variant =>
+        variant.payload ? [variant.payload] : []
+      );
+    }
+    case "service": {
+      const operations = (schema as ServiceSchema<any, any>).operations as Record<
+        string,
+        OperationSchema<FieldMap, Schema<any>, readonly Schema<any>[]>
+      >;
+      return Object.values(operations).flatMap(operation => [
+        ...Object.values(operation.params),
+        operation.result,
+        ...operation.errors,
+      ]);
+    }
+    default:
+      return [];
+  }
+}
+
+function endpointSchemas(endpoint: EndpointBuilder): Schema<any>[] {
+  const result: Schema<any>[] = [];
+  const request = endpoint.request;
+  if (request) {
+    for (const group of [request.path, request.query, request.headers]) {
+      if (group) result.push(...Object.values(group));
+    }
+    if (request.body) result.push(request.body);
+  }
+  for (const response of Object.values(endpoint.responses)) {
+    if (response.headers) result.push(...Object.values(response.headers));
+    if (response.body) result.push(response.body);
+  }
+  return result;
+}
+
 export function defineProgram(boundaries: readonly BoundaryBuilder[]): DomainProgramIR {
   const boundaryNames = new Set<string>();
   const moduleEntries: { module: ModuleBuilder; boundary: BoundaryBuilder }[] = [];
@@ -1065,12 +1137,86 @@ export function defineProgram(boundaries: readonly BoundaryBuilder[]): DomainPro
   const modulePaths = moduleEntries.map(
     ({ module, boundary }) => `${boundary.name}/${module.name}.domain`
   );
+  const moduleDeclarations: DeclarationBuilder[][] = moduleEntries.map(({ module }) => [
+    ...(module.declarations ?? []),
+  ]);
+
+  // Explicitly declared objects are owned by the module that listed them.
+  const explicitOwners = new Map<DeclarationBuilder, number>();
+  moduleDeclarations.forEach((declarations, moduleIndex) => {
+    for (const declaration of declarations) {
+      const previousOwner = explicitOwners.get(declaration);
+      if (previousOwner !== undefined && previousOwner !== moduleIndex) {
+        throw new TypeError(
+          `defineProgram: declaration '${declaration.name}' is listed in multiple modules`
+        );
+      }
+      explicitOwners.set(declaration, moduleIndex);
+    }
+  });
+
+  // Walk reachable declaration objects. Object identity is the source of
+  // truth; names are checked for collisions after discovery.
+  const discoveredOwners = new Map<DeclarationBuilder, number>();
+  const expanded = new Set<Schema<any>>();
+  const visit = (schema: Schema<any>, moduleIndex: number): void => {
+    if (isDeclarationBuilder(schema)) {
+      const explicitOwner = explicitOwners.get(schema);
+      if (explicitOwner !== undefined) {
+        if (explicitOwner !== moduleIndex || expanded.has(schema)) return;
+        expanded.add(schema);
+        for (const child of schemaChildren(schema)) visit(child, moduleIndex);
+        return;
+      }
+      const discoveredOwner = discoveredOwners.get(schema);
+      if (discoveredOwner !== undefined) {
+        if (discoveredOwner !== moduleIndex || expanded.has(schema)) return;
+      } else {
+        discoveredOwners.set(schema, moduleIndex);
+        moduleDeclarations[moduleIndex].push(schema);
+      }
+      expanded.add(schema);
+      for (const child of schemaChildren(schema)) visit(child, moduleIndex);
+      return;
+    }
+    if (expanded.has(schema)) return;
+    expanded.add(schema);
+    for (const child of schemaChildren(schema)) visit(child, moduleIndex);
+  };
+
+  moduleEntries.forEach((entry, moduleIndex) => {
+    for (const declaration of moduleDeclarations[moduleIndex]) {
+      visit(declaration, moduleIndex);
+    }
+    for (const endpointBuilder of entry.module.endpoints ?? []) {
+      for (const schema of endpointSchemas(endpointBuilder)) visit(schema, moduleIndex);
+    }
+  });
+
+  // Explicit and auto-discovered declarations share one namespace with
+  // endpoints/apis in the same module.
+  moduleEntries.forEach((entry, moduleIndex) => {
+    const names = new Set<string>();
+    const modulePath = modulePaths[moduleIndex].replace(/\.domain$/, "");
+    const addName = (name: string): void => {
+      if (names.has(name)) {
+        throw new TypeError(
+          `defineModule '${modulePath}': duplicate declaration '${name}'`
+        );
+      }
+      names.add(name);
+    };
+    for (const declaration of moduleDeclarations[moduleIndex]) addName(declaration.name);
+    for (const endpointBuilder of entry.module.endpoints ?? []) addName(endpointBuilder.name);
+    for (const apiBuilder of entry.module.apis ?? []) addName(apiBuilder.name);
+  });
+
   const ids = new Map<DeclarationBuilder, string>();
   const endpointIds = new Map<EndpointBuilder, string>();
   const apiIds = new Map<ApiBuilder, string>();
   moduleEntries.forEach(({ module }, index) => {
     const path = modulePaths[index];
-    for (const declaration of module.declarations) {
+    for (const declaration of moduleDeclarations[index]) {
       ids.set(declaration, symbolId(path, declaration.name));
     }
     for (const endpointBuilder of module.endpoints ?? []) {
@@ -1087,7 +1233,9 @@ export function defineProgram(boundaries: readonly BoundaryBuilder[]): DomainPro
           `defineBoundary '${boundary.name}': exported event '${eventBuilder.name}' is not declared in one of its modules`
         );
       }
-      const owner = moduleEntries.find(entry => entry.module.declarations.includes(eventBuilder));
+      const owner = moduleEntries.find((entry, index) =>
+        moduleDeclarations[index].includes(eventBuilder)
+      );
       if (owner?.boundary !== boundary) {
         throw new TypeError(
           `defineBoundary '${boundary.name}': exported event '${eventBuilder.name}' belongs to another boundary`
@@ -1116,7 +1264,7 @@ export function defineProgram(boundaries: readonly BoundaryBuilder[]): DomainPro
       declaredName: module.name,
       description: module.description,
       imports: [],
-      declarations: module.declarations.map(declaration =>
+      declarations: moduleDeclarations[index].map(declaration =>
         buildDeclaration(declaration, modulePaths[index], ids)
       ),
       endpoints: (module.endpoints ?? []).map(endpointBuilder =>

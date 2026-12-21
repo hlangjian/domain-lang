@@ -51,7 +51,7 @@ type Order = Infer<typeof Order>;
 - `api({ name, endpoints, securityFilters, ...metadata })`
 - `apiKeySecurity(...)`, `openIdConnectSecurity(...)`, `securityFilter(scheme, options)`
 - `defineBoundary({ name, modules, exportedEvents?, exportedApis? })` — a boundary owns its modules
-- `defineModule({ name, declarations, endpoints?, apis? })`
+- `defineModule({ name, declarations?, endpoints?, apis? })` — declarations are optional roots
 - `defineProgram(boundaries)` returns `DomainProgramIR`
 
 `endpoint` takes the path as the first argument so a string-literal path can be
@@ -74,6 +74,45 @@ The type-level `PathParameterNames<Path>` extracts `ticketId`; missing, misspell
 and extra `request.path` keys are compile errors. A path without placeholders
 does not need `request`. Runtime diagnostics still check paths and placeholders
 because a path may come from a non-literal string or hand-built IR.
+
+## Declaration auto-discovery
+
+`declarations` is now a list of root declarations, not a complete inventory.
+`defineProgram` walks the object graph from those roots and from endpoint
+request/response schemas:
+
+- union variant payloads
+- model / error / event fields
+- `list`, `map`, `optional`, `lazy` children
+- type alias targets and service operation references
+
+Any declaration object it reaches (model, error, event, enum, union, type alias,
+service) is automatically added to that module if it was not explicitly
+declared there. The same **object reference** is only registered once.
+
+```ts
+const Decision = union("Decision", {
+  Accepted: variant(model("AcceptedDetails", { note: scalar("string") })),
+});
+
+// AcceptedDetails is discovered from the variant payload.
+const decisions = defineModule({ name: "decisions", declarations: [Decision] });
+```
+
+Identity is object identity, never structural equality:
+
+- two different objects with the same declaration name in one module are an
+  immediate `duplicate declaration` error, even if their shapes look equal
+- the error tells you to declare one canonical object at the top level and
+  reference it from fields/variants instead of constructing it inline twice
+- an object that is explicitly declared in another module is treated as a
+  reference, not auto-registered again
+- `declarations` may be omitted for modules whose declarations are reachable
+  from endpoints; a module with no roots produces no declarations
+
+There is no hidden global registry: traversal uses local sets inside each
+`defineProgram` call. Recursive `lazy` schemas terminate because objects are
+visited once.
 
 ## Metadata and constraints
 

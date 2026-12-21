@@ -62,6 +62,10 @@ Builder highlights:
 - `defineBoundary({ name, modules, exportedApis, exportedEvents })` owns its
   modules and makes exports explicit; `defineProgram(boundaries)` is the only
   program-level input and OpenAPI generation only emits exported APIs
+- `declarations` is optional root list rather than a complete inventory:
+  `defineProgram` auto-discovers declaration objects reachable from fields,
+  union variants, list/map/optional/lazy and endpoint schemas. Different objects
+  claiming the same declaration name in a module are always an error
 
 See the repository [README](https://github.com/hlangjian/domain-lang#readme)
 and [code-first guide](https://github.com/hlangjian/domain-lang/blob/main/docs/CODE-FIRST.md)
